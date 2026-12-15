@@ -7248,6 +7248,7 @@ function proj3(p) {
 const ZNOM = { ouest: 'Tribune d\'honneur', est: 'Tribune est', nord: 'Virage nord', sud: 'Virage sud', 'eq:ecran': 'Écran géant', 'eq:eclairage': 'Éclairage', 'eq:fanzone': 'Fan zone', 'eq:loges': 'Loges', 'eq:vip': 'Espace VIP', 'eq:presse': 'Tribune de presse' };
 const zoneNom = (z) => ZNOM[z] || (z.startsWith('in:') ? (RM.INFRA.find((x) => x[0] === z.slice(3)) || [, z])[1] : z);
 function drawStade3d() {
+  if (typeof stadeGLDraw === 'function' && stadeGLDraw()) return;
   const cv = document.getElementById('stade3d'); if (!cv) return;
   const Wd = cv.clientWidth, H = Wd < 600 ? Math.round(Wd * 1.05) : 520, dpr = window.devicePixelRatio || 1;
   if (cv.width !== Wd * dpr || cv.height !== H * dpr) { cv.width = Wd * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; }
@@ -7296,6 +7297,7 @@ function drawStade3d() {
   }
 }
 function stade3dPick(e) {
+  if (typeof stadeGLPick === 'function' && stadeGLPick(e)) return;
   const r = e.target.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   for (let i = ST3.faces.length - 1; i >= 0; i--) {
     const d = ST3.faces[i]; if (!d.f.zone) continue;
@@ -7330,9 +7332,9 @@ S.stade = () => {
   if (stadeMode === 'plan') return S_stadePlan().replace('<h2>Stade</h2>', `<div class="row"><h2 style="flex:1">Stade</h2>${toggle}</div>`);
   const S = W.my.stade, nTrav = S.travaux.length + Object.values(W.my.infra).filter((i) => i.chantier).length;
   return `<div class="row"><h2 style="flex:1">Stade et installations</h2>${toggle}</div><div class="sub">${nf(RM.capacite(W))} places · remplissage récent ${Math.round((W.my.lastFill || 0.8) * 100)} % · ${nTrav ? nTrav + ' chantier' + (nTrav > 1 ? 's' : '') + ' en cours (en orange)' : 'aucun chantier en cours'} · trésorerie ${fk(W.my.cash)}</div>
-  <div class="grid g31"><div class="canvas-card"><canvas id="stade3d" height="520" style="height:520px"></canvas>
+  <div class="grid g31"><div class="canvas-card"><div id="stadeglslot"></div><canvas id="stade3d" height="520" style="height:520px"></canvas>
     <div class="legend-tl">${window.matchMedia('(hover: none)').matches ? 'Glisser : tourner · pincer : zoom · toucher : choisir un élément' : 'Glisser : tourner · molette : zoom · clic : choisir un élément'} · orange : travaux</div>
-    <div class="overlay-ctrl"><button class="btn sm" onclick="ST3.auto=!ST3.auto;stade3dLoop()">${ic('play', 12)} Rotation</button><button class="btn sm" onclick="stade3dCam('ens')">Vue d'ensemble</button><button class="btn sm" onclick="stade3dCam('club')">Tout le complexe</button><button class="btn sm" onclick="stade3dCam('dessus')">Vue de dessus</button><button class="btn sm" onclick="stade3dCam('ras')">Au ras du terrain</button></div></div>
+    <div class="overlay-ctrl"><button class="btn sm" onclick="ST3.auto=!ST3.auto;stade3dLoop()">${ic('play', 12)} Rotation</button><button class="btn sm" onclick="stade3dCam('ens')">Vue d'ensemble</button><button class="btn sm" onclick="stade3dCam('club')">Tout le complexe</button><button class="btn sm" onclick="stade3dCam('dessus')">Vue de dessus</button><button class="btn sm" onclick="stade3dCam('ras')">Au ras du terrain</button>${typeof SG !== 'undefined' && SG.ok !== false ? `<button class="btn sm" id="stadenuit" onclick="stadeNuit()">${SG.nuit ? 'Jour' : 'Soir de match'}</button>` : ''}</div></div>
     <div class="card" style="align-self:start">${stadeSide()}</div></div>`;
 };
 function setStadeMode(k) { stadeMode = k; render(); }
@@ -7352,6 +7354,507 @@ AFTER.stade = () => {
   cv.onwheel = (e) => { e.preventDefault(); ST3.dist = clamp(ST3.dist + e.deltaY * 0.4, 150, 650); drawStade3d(); };
   if (ST3.auto) stade3dLoop();
 };
+
+</script>
+<script>
+// Stade en vraie 3D (WebGL, sans bibliothèque) : gradins rangée par rangée, sièges et public aux couleurs du club,
+// toits à charpente, façades, loges, projecteurs, écran géant, panneaux publicitaires, pelouse tracée,
+// bâtiments du club, parking, arbres, chantiers en orange avec leur grue. Lumière du soleil et ombres portées.
+// Tout est construit à partir du stade de la partie. Si WebGL manque, l'ancienne vue (stade3d.js) prend le relais.
+'use strict';
+const SG = { cv: null, gl: null, ok: null, sig: '', nuit: false, zones: [''], zi: {}, box: {}, n: 0, shDirty: true };
+const SG_WIP = '#ff9f0a';
+
+// ---------- petits outils ----------
+function sgRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function sgCol(h) { if (Array.isArray(h)) return h; const n = parseInt((h || '#888888').slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
+function sgMix(a, b, t) { a = sgCol(a); b = sgCol(b); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+const sgSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const sgAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sgMulV = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const sgCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const sgDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sgNorm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function sgHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+
+// ---------- matrices (colonnes d'abord, comme WebGL) ----------
+function sgLook(e, t, up) { const f = sgNorm(sgSub(t, e)), s = sgNorm(sgCross(f, up)), u = sgCross(s, f); return [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -sgDot(s, e), -sgDot(u, e), sgDot(f, e), 1]; }
+function sgPersp(fy, a, n, f) { const t = 1 / Math.tan(fy / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; }
+function sgOrtho(l, r, b, t, n, f) { return [2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]; }
+function sgMulM(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+
+// ---------- maillage : position, normale, couleur + lumière propre, texture (u, v, mode), zone cliquable ----------
+function sgZone(z) { if (!z) return 0; if (!(z in SG.zi)) { SG.zi[z] = SG.zones.length; SG.zones.push(z); } return SG.zi[z]; }
+function sgVert(M, p, n, c, e, t, z) { M.v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], e, t[0], t[1], t[2], z); return M.n++; }
+const SG_NOUV = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+// un quadrilatère a-b-c-d ; ref : point intérieur, la normale est tournée vers l'extérieur
+function sgQuad(M, a, b, c, d, col, o, ref, uvs) {
+  let n = sgNorm(sgCross(sgSub(b, a), sgSub(d, a)));
+  if (n[0] === 0 && n[1] === 0 && n[2] === 0) n = [0, 0, 1];
+  if (ref) { const fc = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4]; if (sgDot(n, sgSub(fc, ref)) < 0) n = [-n[0], -n[1], -n[2]]; }
+  const zi = sgZone(o.zone), e = o.emi || 0, cc = sgCol(n[2] < -0.5 && o.under ? o.under : col), T = uvs || SG_NOUV;
+  const i0 = sgVert(M, a, n, cc, e, T[0], zi); sgVert(M, b, n, cc, e, T[1], zi); sgVert(M, c, n, cc, e, T[2], zi); sgVert(M, d, n, cc, e, T[3], zi);
+  M.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+  if (o.zone && !o.nobox) { const B = SG.box[o.zone] || (SG.box[o.zone] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); for (const p of [a, b, c, d]) for (let k = 0; k < 3; k++) { B[k] = Math.min(B[k], p[k]); B[k + 3] = Math.max(B[k + 3], p[k]); } }
+}
+// un bloc à 8 coins (4 du bas puis 4 du haut, dans le même ordre) ; o.win : fenêtres sur les côtés ; o.top : couleur du dessus
+function sgHexa(M, P, col, o) {
+  const ref = [0, 0, 0]; for (const p of P) { ref[0] += p[0] / 8; ref[1] += p[1] / 8; ref[2] += p[2] / 8; }
+  sgQuad(M, P[4], P[5], P[6], P[7], o.top || col, o, ref);
+  const F = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+  for (const [a, b, c, d] of F) {
+    let uv = null;
+    if (o.win) { const L = Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]), H = P[d][2] - P[a][2]; if (L > 2 && H > 2) uv = [[0, H / 3.5, 2], [L / 3, H / 3.5, 2], [L / 3, 0, 2], [0, 0, 2]]; }
+    sgQuad(M, P[a], P[b], P[c], P[d], o.side || col, uv ? Object.assign({}, o, { emi: o.winEmi == null ? 0.25 : o.winEmi }) : o, ref, uv);
+  }
+  if (o.bottom) sgQuad(M, P[0], P[3], P[2], P[1], col, o, ref);
+}
+function sgBox(M, x0, y0, z0, x1, y1, z1, col, o) {
+  sgHexa(M, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], col, o || {});
+}
+// bloc orienté : centre c, axes s (largeur), u (haut), f (profondeur) et demi-tailles
+function sgOBox(M, c, s, u, f, hs, hu, hf, col, o) {
+  const P = (a, b, d) => sgAdd(c, sgAdd(sgMulV(s, a * hs), sgAdd(sgMulV(u, b * hu), sgMulV(f, d * hf))));
+  sgHexa(M, [P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), P(-1, 1, -1), P(1, 1, -1), P(1, 1, 1), P(-1, 1, 1)], col, o || {});
+}
+// poutre de a à b, section carrée w
+function sgBeam(M, a, b, w, col, o) {
+  const d = sgNorm(sgSub(b, a)), s = sgNorm(sgCross(d, Math.abs(d[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1])), u = sgCross(s, d);
+  sgOBox(M, sgMulV(sgAdd(a, b), 0.5), s, u, d, w / 2, w / 2, Math.hypot(...sgSub(b, a)) / 2, col, o);
+}
+function sgTri(M, a, b, c, col, o, ref) { sgQuad(M, a, b, c, c, col, o, ref); }
+
+// ---------- texture commune : pelouse, panneaux publicitaires, écran, fenêtres ----------
+function sgAtlas(ctx) {
+  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 2048; const x = cv.getContext('2d');
+  // pelouse : x monde -64..64, y monde -37..37, 16 px par mètre
+  const P = (a, b) => [(a + 64) * 16, (b + 37) * 16];
+  x.fillStyle = '#3a7d41'; x.fillRect(0, 0, 2048, 1184);
+  const lvl = ctx.pel;
+  for (let i = 0; i < 24; i++) { x.fillStyle = sgCssMix(i % 2 ? '#3f8a46' : '#48984f', lvl); const [px, py] = P(-60 + i * 5, -35); x.fillRect(px, py, 80, 70 * 16); }
+  if (ctx.pelWip) { x.fillStyle = 'rgba(122,106,58,0.75)'; x.fillRect(0, 0, 2048, 1184); }
+  x.strokeStyle = 'rgba(255,255,255,0.93)'; x.lineWidth = 3.2; x.lineCap = 'butt';
+  const L = (a, b, c, d) => { const p = P(a, b), q = P(c, d); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke(); };
+  x.strokeRect(...P(-60, -35), 120 * 16, 70 * 16);
+  for (const a of [-50, -28, 0, 28, 50]) L(a, -35, a, 35);
+  x.setLineDash([2 * 16, 2 * 16]); for (const a of [-10, 10]) L(a, -35, a, 35);
+  for (const b of [-30, -20, 20, 30]) L(-50, b, 50, b);
+  for (const a of [-45, 45]) L(a, -35, a, 35);
+  x.setLineDash([]);
+  // rond central aux couleurs du club
+  const [cx, cy] = P(0, 0); x.globalAlpha = 0.28; x.fillStyle = ctx.club; x.beginPath(); x.arc(cx, cy, 7 * 16, 0, Math.PI * 2); x.fill(); x.globalAlpha = 0.55;
+  x.fillStyle = '#ffffff'; x.font = '800 120px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ctx.court, cx, cy + 4); x.globalAlpha = 1;
+  // en-but : noms du club
+  x.globalAlpha = 0.22; x.font = '800 90px -apple-system, system-ui, sans-serif'; x.fillStyle = '#ffffff';
+  for (const s of [-1, 1]) { x.save(); x.translate(...P(s * 55, 0)); x.rotate(-s * Math.PI / 2); x.fillText(ctx.nom.toUpperCase().slice(0, 22), 0, 0); x.restore(); }
+  x.globalAlpha = 1;
+  // panneaux publicitaires : bande de 8 panneaux (y 1184..1312)
+  const pubs = ctx.pubs;
+  for (let i = 0; i < 8; i++) {
+    const t = pubs[i % pubs.length], bg = i % 2 ? ctx.club : '#111418', fg = i % 2 ? (sgLum(ctx.club) > 0.6 ? '#111111' : '#ffffff') : '#ffffff';
+    x.fillStyle = bg; x.fillRect(i * 256, 1184, 256, 128); x.fillStyle = fg; x.font = '800 44px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let fs = 44; while (fs > 18 && x.measureText(t).width > 236) { fs -= 2; x.font = `800 ${fs}px -apple-system, system-ui, sans-serif`; }
+    x.fillText(t, i * 256 + 128, 1248);
+  }
+  // écran géant (0..512, 1312..1600)
+  x.fillStyle = '#05070b'; x.fillRect(0, 1312, 512, 288); x.fillStyle = ctx.club; x.fillRect(0, 1312, 512, 54);
+  x.fillStyle = sgLum(ctx.club) > 0.6 ? '#111' : '#fff'; x.font = '800 34px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(ctx.court, 256, 1340);
+  x.fillStyle = '#ffffff'; let fs = 50; x.font = `800 ${fs}px -apple-system, system-ui, sans-serif`; while (fs > 22 && x.measureText(ctx.nom).width > 480) { fs -= 2; x.font = `800 ${fs}px -apple-system, system-ui, sans-serif`; }
+  x.fillText(ctx.nom, 256, 1440); x.fillStyle = '#9aa3b2'; x.font = '600 26px -apple-system, system-ui, sans-serif'; x.fillText(ctx.ligne, 256, 1520);
+  // fenêtres (512..768, 1312..1568) : une baie par module (3 m × 3,5 m), allège claire, vitrage bleuté
+  x.fillStyle = '#eceef0'; x.fillRect(512, 1312, 256, 256);
+  const g = x.createLinearGradient(0, 1330, 0, 1480); g.addColorStop(0, '#b9cde0'); g.addColorStop(0.55, '#7f98b2'); g.addColorStop(1, '#5f7690');
+  x.fillStyle = g; x.fillRect(520, 1328, 240, 150);
+  x.fillStyle = 'rgba(255,255,255,0.18)'; x.beginPath(); x.moveTo(540, 1478); x.lineTo(610, 1328); x.lineTo(650, 1328); x.lineTo(580, 1478); x.fill();
+  x.fillStyle = '#c9ced4'; x.fillRect(636, 1328, 8, 150); x.fillRect(512, 1478, 256, 6);
+  return cv;
+}
+function sgLum(h) { const c = sgCol(h); return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
+function sgCssMix(h, lvl) { const c = sgMix(h, lvl >= 3 ? '#4fb35a' : '#8a8a4a', Math.abs(lvl - 3) * 0.12); return `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; }
+
+// ---------- une tribune, dans son repère : u le long du terrain, v en s'éloignant, z vers le haut ----------
+function sgStand(M, t, dir, half, base, C) {
+  const S = W.my.stade, work = S.travaux.find((w) => w.tribune === t.k);
+  const X = { ouest: (u, v, z) => [u, -v, z], est: (u, v, z) => [-u, v, z], nord: (u, v, z) => [-v, -u, z], sud: (u, v, z) => [v, u, z] }[dir];
+  const B = (u0, v0, z0, u1, v1, z1, col, o) => sgHexa(M, [X(u0, v0, z0), X(u1, v0, z0), X(u1, v1, z0), X(u0, v1, z0), X(u0, v0, z1), X(u1, v0, z1), X(u1, v1, z1), X(u0, v1, z1)], col, o || { zone: t.k });
+  const Z = { zone: t.k }, tiers = t.etages + (work && work.k === 'etage' ? 1 : 0), ends = [];
+  B(-half, base - 0.5, 0, half, base, 1.2, '#30353d', Z); // muret au bord du terrain
+  for (let k = 0; k < tiers; k++) {
+    const wip = work && work.k === 'etage' && k === tiers - 1;
+    const rows = k === 0 ? 15 : 12, rise = k === 0 ? 0.42 : 0.57, dep = 0.82;
+    let v0 = base, z0 = 0.9;
+    if (k > 0) {
+      v0 = ends[k - 1].v - 3.5; z0 = ends[k - 1].z + 3.4;
+      B(-half, v0 - 0.5, z0 - 2.6, half, v0, z0 + 0.9, wip ? SG_WIP : '#272b33', Z); // nez du balcon
+      if (!wip) B(-half + 0.5, v0 - 0.6, z0 - 1.7, half - 0.5, v0 - 0.5, z0 - 0.7, C.club, { zone: t.k, emi: 0.7 }); // bandeau lumineux
+    }
+    for (let r = 0; r < rows; r++) {
+      const a = v0 + r * dep, zr = z0 + (r + 1) * rise, zb = k === 0 ? 0 : zr - 1.0;
+      B(-half, a, zb, half, a + dep, zr, wip ? SG_WIP : sgMix('#c3c7cd', '#8d939c', 0.15 + (r % 2) * 0.08), { zone: t.k, under: '#555b64' });
+      if (wip) continue;
+      const nb = Math.max(2, Math.round(2 * half / 13)), bw = 2 * half / nb;
+      for (let b = 0; b < nb; b++) {
+        const u0 = -half + b * bw + 0.65, u1 = -half + (b + 1) * bw - 0.65, sc = C.seat(t, k, r, b, nb, work);
+        B(u0, a + 0.16, zr, u1, a + 0.58, zr + 0.4, sc, Z);
+        B(u0, a + 0.55, zr, u1, a + 0.66, zr + 0.85, sgMix(sc, '#000000', 0.18), Z);
+        C.crowd(B, u0, u1, a, zr, t);
+      }
+    }
+    ends.push({ v: v0 + rows * dep, z: z0 + rows * rise, v0, z0 });
+    // pignons : le profil de la tribune fermé de chaque côté
+    for (const s of [-1, 1]) B(s * half, k === 0 ? v0 : v0 - 0.5, k === 0 ? 0 : z0 - 2.6, s * (half + 0.5), ends[k].v, ends[k].z + 1, wip ? SG_WIP : '#9aa0a8', Z);
+  }
+  const last = ends[ends.length - 1], vb = last.v, zt = last.z;
+  // façade arrière : vitrée pour la tribune d'honneur, béton à ailettes ailleurs
+  if (dir === 'ouest') B(-half, vb, 0, half, vb + 1.0, zt + 1.2, '#7b8794', { zone: t.k, win: true, winEmi: 0.3 });
+  else {
+    B(-half, vb, 0, half, vb + 1.0, zt + 1.2, '#a7acb3', { zone: t.k, win: true, winEmi: 0.12 });
+    for (let u = -half + 3; u < half - 2; u += 7) B(u - 0.35, vb + 1.0, 0, u + 0.35, vb + 2.1, zt + 0.6, '#8b9199', Z);
+  }
+  // toit en porte-à-faux avec sa charpente
+  if (t.toit || (work && work.k === 'toit')) {
+    const wip = !t.toit, vf = base - 2.5, vbk = vb + 1.0, zb2 = zt + 4.2, zf = zt + 6.6, uu = wip ? half * 0.55 : half + 1;
+    sgHexa(M, [X(-uu, vf, zf), X(uu, vf, zf), X(uu, vbk, zb2), X(-uu, vbk, zb2), X(-uu, vf, zf + 0.45), X(uu, vf, zf + 0.45), X(uu, vbk, zb2 + 0.45), X(-uu, vbk, zb2 + 0.45)], wip ? SG_WIP : '#e3e6ea', { zone: t.k, under: wip ? SG_WIP : '#6a7079' });
+    B(-uu, vf - 0.3, zf - 1.3, uu, vf, zf + 0.7, wip ? SG_WIP : '#f2f3f5', Z);
+    if (!wip) B(-uu + 0.3, vf - 0.36, zf - 0.85, uu - 0.3, vf - 0.3, zf - 0.35, C.club, { zone: t.k, emi: 0.35 });
+    const tc = wip ? '#e08a10' : '#c9ced5';
+    for (let u = -uu + 3; u <= uu - 2; u += 11) {
+      const back = X(u, vbk + 1.4, zb2 + 5.2), front = X(u, vf + 1.5, zf + 0.6), mid = X(u, (vbk + vf) / 2, (zb2 + zf) / 2 + 0.45);
+      sgBeam(M, back, front, 0.55, tc, Z); sgBeam(M, X(u, vbk + 1.4, 0), back, 0.9, tc, Z);
+      sgBeam(M, back, mid, 0.35, tc, Z); sgBeam(M, X(u, vbk, zb2 + 0.45), back, 0.35, tc, Z);
+    }
+    if (!wip) for (let u = -uu + 3; u <= uu - 2; u += 11) for (const s of [-1, 1]) if (u + s * 5.5 > -uu && u + s * 5.5 < uu) sgBeam(M, X(u, vbk + 1.4, zb2 + 5.2), X(u + s * 5.5, (vbk + vf) / 2, (zb2 + zf) / 2 + 0.45), 0.25, tc, Z);
+  }
+  // tribune d'honneur : loges vitrées, tribune de presse, espace VIP, bancs de touche
+  if (dir === 'ouest') {
+    const lw = Math.min(half - 4, 8 + S.loges * 0.5), lwk = S.travaux.some((w) => w.k === 'loges'), LZ = { zone: 'eq:loges', emi: 0.4 };
+    if (ends.length > 1) B(-lw, ends[0].v - 0.2, ends[0].z + 0.1, lw, ends[0].v + 3, ends[0].z + 2.9, lwk ? SG_WIP : '#7fb8e0', lwk ? { zone: 'eq:loges' } : Object.assign({ win: true, winEmi: 0.45 }, LZ));
+    else B(-lw, vb - 3.2, zt, lw, vb + 0.6, zt + 3.3, lwk ? SG_WIP : '#7fb8e0', lwk ? { zone: 'eq:loges' } : Object.assign({ win: true, winEmi: 0.45 }, LZ));
+    const pw = S.travaux.some((w) => w.k === 'presse');
+    B(half - 17, vb - 2.6, zt + 1.2, half - 6, vb + 0.8, zt + 4.0, pw ? SG_WIP : '#c9d6e3', pw ? { zone: 'eq:presse' } : { zone: 'eq:presse', win: true, winEmi: 0.35 });
+    const vw = Math.min(half - 6, 7 + S.vip / 90), vwk = S.travaux.some((w) => w.k === 'vip');
+    B(-vw, vb + 3, 0, vw, vb + 13, 7.5, vwk ? SG_WIP : '#56616f', vwk ? { zone: 'eq:vip' } : { zone: 'eq:vip', win: true, winEmi: 0.4, top: '#3b424c' });
+    if (!vwk) B(-vw + 1, vb + 4, 7.5, vw - 1, vb + 12, 8.4, '#2b3038', { zone: 'eq:vip' });
+    for (const s of [-1, 1]) { B(s * 6, base - 4.2, 0, s * 15, base - 2.2, 2.3, '#22262d', { zone: t.k, top: '#a9d4f5' }); }
+  }
+  return { back: X(0, vb + 6, 0), top: zt };
+}
+
+// ---------- tout le complexe ----------
+const SG_INFRA = {
+  entrainement: [130, -70, 'terrains'], synthe: [130, 0, 'halle'], muscu: [118, 64, 'bat'], medical: [148, 64, 'bat'], recup: [178, 64, 'bat'],
+  video: [-130, 66, 'bat'], formation: [-130, -64, 'bat'], internat: [-162, -64, 'bat'], vestiaires: [-100, 66, 'bat'], bureaux: [-162, 66, 'bat'],
+  boutique: [-30, -122, 'bat']
+};
+function sgCrane(M, at, toward, zone) {
+  const col = '#f2b705', top = sgAdd(at, [0, 0, 34]), d = sgNorm([toward[0] - at[0], toward[1] - at[1], 0]), o = { zone, nobox: true };
+  sgBeam(M, at, top, 1.4, col, o);
+  sgBeam(M, sgAdd(top, sgMulV(d, -9)), sgAdd(top, sgMulV(d, 26)), 0.9, col, o);
+  sgBeam(M, sgAdd(top, [0, 0, 0.6]), sgAdd(top, [0, 0, 6]), 0.6, col, o);
+  sgBeam(M, sgAdd(top, [0, 0, 6]), sgAdd(top, sgMulV(d, 24)), 0.18, '#d0d4d9', o);
+  sgBeam(M, sgAdd(top, [0, 0, 6]), sgAdd(top, sgMulV(d, -8)), 0.18, '#d0d4d9', o);
+  const cw = sgAdd(top, sgMulV(d, -8)); sgBox(M, cw[0] - 1.6, cw[1] - 1.6, cw[2] - 3, cw[0] + 1.6, cw[1] + 1.6, cw[2] - 0.4, '#5b6068', o);
+  const hook = sgAdd(top, sgMulV(d, 18)); sgBeam(M, hook, sgAdd(hook, [0, 0, -14]), 0.12, '#30343a', o);
+  sgBox(M, at[0] - 3, at[1] - 3, 0, at[0] + 3, at[1] + 3, 1, '#8b9098', o);
+}
+function sgTree(M, x, y, r, rnd) {
+  const h = 6 + rnd() * 5, c = sgMix('#2f5d32', '#4f7d3a', rnd());
+  sgBox(M, x - 0.3, y - 0.3, 0, x + 0.3, y + 0.3, h * 0.45, '#5a4432', {});
+  const top = [x, y, h], mid = h * 0.45, w = 1.8 + r * 1.6, ref = [x, y, (h + mid) / 2];
+  const ring = [[x - w, y, mid + 1.2], [x, y - w, mid + 1.2], [x + w, y, mid + 1.2], [x, y + w, mid + 1.2]], low = [x, y, mid];
+  for (let i = 0; i < 4; i++) { const a = ring[i], b = ring[(i + 1) % 4]; sgTri(M, a, b, top, c, {}, ref); sgTri(M, a, b, low, sgMix(c, '#000000', 0.2), {}, ref); }
+}
+function sgBuild() {
+  const S = W.my.stade, club = RM.myClub(W), clubCol = club.col || '#c8102e', col2 = club.col2 || '#ffffff', fill = W.my.lastFill || 0.8;
+  SG.zones = ['']; SG.zi = {}; SG.box = {};
+  const M = { v: [], i: [], n: 0 }, rnd = sgRng(sgHash(club.nom + S.tribunes.map((t) => t.etages).join('')));
+  const pal = [clubCol, clubCol, clubCol, clubCol, col2, col2, '#1d1f24', '#1d1f24', '#e9e9e9', '#2e5fa8', '#7a7f87', '#b8433a', '#d9b43c'];
+  const C = {
+    club: clubCol,
+    seat: (t, k, r, b, nb, work) => { if (work && work.k === 'sieges') return SG_WIP; const base = t.confort >= 4 ? clubCol : sgMix(clubCol, '#6b6f76', 0.35 - t.confort * 0.06); return t.k === 'ouest' && k === 0 && r >= 5 && r <= 11 && Math.abs(b - (nb - 1) / 2) < 1 ? '#22262c' : (t.confort >= 3 && (b + Math.floor(r / 5)) % 4 === 0 ? sgMix(base, col2, 0.35) : base); },
+    crowd: (B, u0, u1, a, zr, t) => { let u = u0; const f = fill * (t.k === 'ouest' ? 1 : 0.97); while (u < u1 - 0.3) { const e = Math.min(u1, u + 0.6 + rnd() * 2.2); if (rnd() < f) B(u + 0.05, a + 0.2, zr + 0.22, e - 0.05, a + 0.56, zr + 0.95 + rnd() * 0.25, sgMix(pal[Math.floor(rnd() * pal.length)], '#000000', rnd() * 0.25), { zone: t.k }); u = e + 0.08; } },
+  };
+  // sol : herbe autour, parvis, routes, parking
+  sgBox(M, -460, -340, -0.6, 460, 340, -0.05, '#4d6d45', { side: '#3a5234' });
+  sgBox(M, -104, -96, -0.05, 104, 94, 0.0, '#8f959c', {});
+  for (const [x0, y0, x1, y1] of [[-460, 98, 460, 108], [-460, -148, 460, -140], [196, -340, 206, 340], [-206, -340, -196, 340]]) sgBox(M, x0, y0, -0.05, x1, y1, 0.01, '#33373e', {});
+  sgBox(M, -64, 110, -0.05, 64, 150, 0.01, '#3b4047', {});
+  for (let x = -60; x <= 60; x += 5) sgBox(M, x - 0.1, 112, 0.01, x + 0.1, 128, 0.03, '#d8dade', {}), sgBox(M, x - 0.1, 132, 0.01, x + 0.1, 148, 0.03, '#d8dade', {});
+  const carCols = ['#c9ccd1', '#1f2329', '#8b1e24', '#2b4c7e', '#e6e6e6', '#5b6068', '#9a7b2f'];
+  for (let i = 0; i < 48; i++) { if (rnd() > 0.35 + fill * 0.6) continue; const x = -57.5 + (i % 24) * 5, y = i < 24 ? 120 : 140, c = carCols[Math.floor(rnd() * carCols.length)]; sgBox(M, x - 1.0, y - 2.2, 0, x + 1.0, y + 2.2, 0.8, c, {}); sgBox(M, x - 0.85, y - 1.1, 0.8, x + 0.85, y + 1.0, 1.4, sgMix(c, '#101418', 0.5), {}); }
+  // terrain (texture), poteaux, panneaux publicitaires
+  const pel = W.my.infra.terrain || { lvl: 3 };
+  sgQuad(M, [-64, -37, 0.03], [64, -37, 0.03], [64, 37, 0.03], [-64, 37, 0.03], '#ffffff', { zone: 'in:terrain' }, [0, 0, -5], [[0, 0, 1], [1, 0, 1], [1, 1184 / 2048, 1], [0, 1184 / 2048, 1]]);
+  for (const x of [-50, 50]) {
+    for (const y of [-2.8, 2.8]) { sgBox(M, x - 0.13, y - 0.13, 0, x + 0.13, y + 0.13, 16, '#f6f6f6', {}); sgBox(M, x - 0.5, y - 0.5, 0, x + 0.5, y + 0.5, 2, clubCol, {}); }
+    sgBox(M, x - 0.12, -2.8, 3, x + 0.12, 2.8, 3.24, '#f6f6f6', {});
+  }
+  const adb = (a, b, len) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / 64, d = [(b[1] - a[1]) / (len), -(b[0] - a[0]) / (len), 0];
+    const a2 = sgAdd(a, [0, 0, 0.95]), b2 = sgAdd(b, [0, 0, 0.95]);
+    for (const s of [1, -1]) { const o = sgMulV(d, s * 0.08); sgQuad(M, sgAdd(a, o), sgAdd(b, o), sgAdd(b2, o), sgAdd(a2, o), '#ffffff', { emi: 0.55 }, sgSub(a, o), [[0, 1, 3], [L, 1, 3], [L, 0, 3], [0, 0, 3]]); }
+    sgQuad(M, sgAdd(a2, sgMulV(d, 0.08)), sgAdd(b2, sgMulV(d, 0.08)), sgAdd(b2, sgMulV(d, -0.08)), sgAdd(a2, sgMulV(d, -0.08)), '#22262c', {}, sgAdd(a, [0, 0, 0.5])); };
+  for (const y of [-38.2, 38.2]) adb([-52, y, 0], [52, y, 0], 104);
+  for (const x of [-62.8, 62.8]) adb([x, -30, 0], [x, 30, 0], 60);
+  // les quatre tribunes
+  const T = Object.fromEntries(S.tribunes.map((t) => [t.k, t])), backs = {};
+  backs.ouest = sgStand(M, T.ouest, 'ouest', 56, 41.5, C); backs.est = sgStand(M, T.est, 'est', 56, 41.5, C);
+  backs.nord = sgStand(M, T.nord, 'nord', 35, 66.5, C); backs.sud = sgStand(M, T.sud, 'sud', 35, 66.5, C);
+  // projecteurs aux angles : mât et rampe de lampes tournée vers le terrain
+  const eclW = S.travaux.some((w) => w.k === 'eclairage'), lv = S.eclairage || 1, mh = 26 + lv * 5;
+  for (const [x, y] of [[-80, -60], [80, -60], [-80, 60], [80, 60]]) {
+    const top = [x * 0.97, y * 0.97, mh], EZ = { zone: 'eq:eclairage' };
+    sgBeam(M, [x, y, 0], top, 1.3, eclW ? SG_WIP : '#8f969f', EZ);
+    const f = sgNorm([-x, -y, -mh * 0.55]), s = sgNorm(sgCross(f, [0, 0, 1])), u = sgCross(s, f), c = sgAdd(top, [0, 0, 3]);
+    const cols = 4 + lv, rows = 2 + Math.ceil(lv / 2), w = cols * 1.25, h = rows * 1.25;
+    sgOBox(M, c, s, u, f, w / 2 + 0.4, h / 2 + 0.4, 0.3, eclW ? SG_WIP : '#3a3f47', EZ);
+    if (!eclW) for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) sgOBox(M, sgAdd(c, sgAdd(sgMulV(s, (i - (cols - 1) / 2) * 1.25), sgAdd(sgMulV(u, (j - (rows - 1) / 2) * 1.25), sgMulV(f, 0.4)))), s, u, f, 0.5, 0.5, 0.12, '#fff6d8', { zone: 'eq:eclairage', emi: 1 });
+  }
+  // écran géant dans l'angle nord-est, tourné vers le terrain
+  const ecW = S.travaux.some((w) => w.k === 'ecran'), ec = S.ecran || 0;
+  { const at = [-76, 49, 0], f = sgNorm([76, -49, 0]), s = sgNorm(sgCross([0, 0, 1], f)), w = 9 + ec * 3, h = 5 + ec * 1.6, zc = 13 + h / 2, EZ = { zone: 'eq:ecran' };
+    if (ec || ecW) {
+      for (const k of [-1, 1]) sgBeam(M, sgAdd(at, sgMulV(s, k * w * 0.35)), sgAdd(sgAdd(at, sgMulV(s, k * w * 0.35)), [0, 0, 13]), 0.8, '#5b616a', EZ);
+      const c = sgAdd(at, [0, 0, zc]); sgOBox(M, c, s, [0, 0, 1], f, w / 2 + 0.4, h / 2 + 0.4, 0.6, ecW ? SG_WIP : '#14171c', EZ);
+      if (!ecW) { const p = sgAdd(c, sgMulV(f, 0.62)), A = (a, b) => sgAdd(p, sgAdd(sgMulV(s, a * w / 2), [0, 0, b * h / 2])); sgQuad(M, A(-1, -1), A(1, -1), A(1, 1), A(-1, 1), '#ffffff', { zone: 'eq:ecran', emi: 0.85 }, sgSub(p, f), [[0, 1, 4], [1, 1, 4], [1, 0, 4], [0, 0, 4]]); }
+    } else sgBox(M, at[0] - 6, at[1] - 3, 0, at[0] + 6, at[1] + 3, 0.15, '#6c7179', EZ);
+  }
+  // fan zone sur le parvis
+  const fzW = S.travaux.some((w) => w.k === 'fanzone'), fz = S.fanzone || 0, FZ = { zone: 'eq:fanzone' };
+  sgBox(M, 18, -130, 0, 92, -98, 0.12, fz || fzW ? '#6d5f8a' : '#7c8189', FZ);
+  if (fz || fzW) {
+    const tc = ['#e94b3c', '#f5f5f5', '#f39c12', '#2e86de', clubCol];
+    for (let i = 0; i < 3 + fz * 2; i++) {
+      const x = 25 + (i % 5) * 14, y = i < 5 ? -122 : -106, c = fzW ? SG_WIP : tc[i % tc.length];
+      sgBox(M, x - 3, y - 3, 0, x + 3, y + 3, 2.6, '#f3f3f3', FZ);
+      const ref = [x, y, 3]; const r = [[x - 3.4, y - 3.4, 2.6], [x + 3.4, y - 3.4, 2.6], [x + 3.4, y + 3.4, 2.6], [x - 3.4, y + 3.4, 2.6]];
+      for (let k = 0; k < 4; k++) sgTri(M, r[k], r[(k + 1) % 4], [x, y, 5.2], c, FZ, ref);
+    }
+    for (let i = 0; i < 30 * (fz + 1) * fill; i++) { const x = 20 + rnd() * 70, y = -128 + rnd() * 28; sgBox(M, x - 0.25, y - 0.25, 0.12, x + 0.25, y + 0.25, 1.75, pal[Math.floor(rnd() * pal.length)], FZ); }
+  }
+  // installations du club
+  const cranes = [];
+  for (const [k, [x, y, kind]] of Object.entries(SG_INFRA)) {
+    const I = W.my.infra[k]; if (!I) continue;
+    const z = 'in:' + k, wip = !!I.chantier, lv2 = I.lvl + (wip ? 1 : 0), Z = { zone: z };
+    if (wip) cranes.push([[x + (x > 0 ? 18 : -18), y + 14, 0], [x, y, 0], z]);
+    if (kind === 'terrains') {
+      for (let i = 0; i < Math.max(1, lv2); i++) { const px = x - 32 + (i % 2) * 35, py = y - 24 + Math.floor(i / 2) * 21, w = wip && i === lv2 - 1;
+        sgQuad(M, [px - 16, py - 9.2, 0.03], [px + 16, py - 9.2, 0.03], [px + 16, py + 9.2, 0.03], [px - 16, py + 9.2, 0.03], w ? '#9a8450' : '#ffffff', Z, [px, py, -5], w ? null : [[0, 0, 1], [1, 0, 1], [1, 1184 / 2048, 1], [0, 1184 / 2048, 1]]);
+        if (!w) for (const sx of [-1, 1]) { sgBox(M, px + sx * 13.3 - 0.1, py - 1.4, 0, px + sx * 13.3 + 0.1, py - 1.2, 8, '#f6f6f6', Z); sgBox(M, px + sx * 13.3 - 0.1, py + 1.2, 0, px + sx * 13.3 + 0.1, py + 1.4, 8, '#f6f6f6', Z); } }
+      continue;
+    }
+    if (kind === 'halle') {
+      const hw = 4 + lv2 * 1.3, c = wip ? SG_WIP : '#dfe3e8';
+      sgBox(M, x - 26, y - 20, 0, x + 26, y + 20, hw, '#b9c0c8', { zone: z, win: !wip, winEmi: 0.15 });
+      const segs = 10, R = 20; let prev = null;
+      for (let i = 0; i <= segs; i++) { const a = Math.PI * i / segs, py = y - Math.cos(a) * R, pz = hw + Math.sin(a) * 8; if (prev) sgQuad(M, [x - 26, prev[0], prev[1]], [x + 26, prev[0], prev[1]], [x + 26, py, pz], [x - 26, py, pz], c, Z, [x, y, hw]); prev = [py, pz]; }
+      for (const sx of [-26, 26]) for (let i = 0; i < segs; i++) { const a0 = Math.PI * i / segs, a1 = Math.PI * (i + 1) / segs; sgQuad(M, [x + sx, y - Math.cos(a0) * R, hw], [x + sx, y - Math.cos(a1) * R, hw], [x + sx, y - Math.cos(a1) * R, hw + Math.sin(a1) * 8], [x + sx, y - Math.cos(a0) * R, hw + Math.sin(a0) * 8], '#c7ced6', Z, [x, y, hw + 2]); }
+      continue;
+    }
+    const w = 7 + lv2 * 1.6, h = 4 + lv2 * 3;
+    if (!lv2) { sgBox(M, x - 8, y - 9, 0, x + 8, y + 9, 0.4, '#5f646c', Z); continue; }
+    sgBox(M, x - w, y - 9, 0, x + w, y + 9, h, wip ? SG_WIP : '#e6e8eb', wip ? Z : { zone: z, win: true, winEmi: 0.3, top: '#6f757d' });
+    if (!wip) { sgBox(M, x - w, y - 9, h, x + w, y - 8.6, h + 0.8, '#cfd3d8', Z); sgBox(M, x - w, y + 8.6, h, x + w, y + 9, h + 0.8, '#cfd3d8', Z); sgBox(M, x - w * 0.3, y - 3, h, x + w * 0.2, y + 3, h + 1.6, '#9aa0a8', Z); sgBox(M, x - w, y - 9.2, h - 1.2, x + w, y - 9.0, h - 0.5, clubCol, { zone: z, emi: 0.3 }); }
+  }
+  // chantiers du stade : une grue à côté
+  const anchor = { ouest: [0, -96, 0], est: [0, 96, 0], nord: [-112, 0, 0], sud: [112, 0, 0], loges: [20, -92, 0], vip: [-30, -98, 0], presse: [40, -92, 0], eclairage: [-92, -72, 0], ecran: [-92, 62, 0], fanzone: [100, -120, 0] };
+  for (const wk of S.travaux) { const key = wk.tribune || wk.k, a = anchor[key]; if (a) cranes.push([a, [0, 0, 0], wk.tribune || 'eq:' + wk.k]); }
+  const seen = new Set(); for (const [a, to, z] of cranes) { const id = a.join(','); if (seen.has(id)) continue; seen.add(id); sgCrane(M, a, to, z); }
+  // arbres en bordure
+  for (let i = 0; i < 90; i++) {
+    const side = i % 4, tpos = rnd(); let x, y;
+    if (side === 0) { x = -190 + tpos * 380; y = 160 + rnd() * 30; } else if (side === 1) { x = -190 + tpos * 380; y = -160 - rnd() * 30; } else if (side === 2) { x = 212 + rnd() * 40; y = -150 + tpos * 300; } else { x = -212 - rnd() * 40; y = -150 + tpos * 300; }
+    sgTree(M, x, y, rnd(), rnd);
+  }
+  SG.n = M.i.length;
+  return M;
+}
+
+// ---------- WebGL ----------
+const SG_VS = `attribute vec3 aP; attribute vec3 aN; attribute vec4 aC; attribute vec3 aT; attribute float aZ;
+uniform mat4 uVP; uniform mat4 uLS; varying vec3 vN; varying vec4 vC; varying vec3 vT; varying float vZ; varying vec3 vW; varying vec4 vL;
+void main(){ vN = aN; vC = aC; vT = aT; vZ = aZ; vW = aP; vL = uLS * vec4(aP, 1.0); gl_Position = uVP * vec4(aP, 1.0); }`;
+const SG_FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uTex; uniform sampler2D uSh; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uFog; uniform vec3 uEye;
+uniform float uSel; uniform float uNight; uniform float uFogD; uniform float uShS;
+varying vec3 vN; varying vec4 vC; varying vec3 vT; varying float vZ; varying vec3 vW; varying vec4 vL;
+float unpack(vec4 c){ return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
+float shadow(vec3 n){
+  vec3 p = vL.xyz / vL.w * 0.5 + 0.5; if (p.x <= 0.0 || p.x >= 1.0 || p.y <= 0.0 || p.y >= 1.0) return 1.0;
+  float b = 0.0012 + 0.002 * (1.0 - max(dot(n, uSun), 0.0)), s = 0.0;
+  for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) s += (unpack(texture2D(uSh, p.xy + vec2(float(i), float(j)) * uShS)) + b < p.z) ? 0.0 : 1.0;
+  return s * 0.25;
+}
+void main(){
+  vec3 base = vC.rgb; float emi = vC.a, m = vT.z;
+  if (m > 0.5) {
+    vec2 uv;
+    if (m < 1.5) uv = vT.xy;
+    else if (m < 2.5) uv = vec2(0.2515, 0.6421) + fract(vT.xy) * vec2(0.122, 0.122);
+    else if (m < 3.5) uv = vec2(fract(vT.x), 0.5791 + clamp(vT.y, 0.0, 1.0) * 0.0605);
+    else uv = vec2(0.002, 0.6416) + clamp(vT.xy, 0.0, 1.0) * vec2(0.246, 0.1396);
+    base *= texture2D(uTex, uv).rgb;
+  }
+  vec3 n = normalize(vN);
+  float d = max(dot(n, uSun), 0.0), sh = d > 0.0 ? shadow(n) : 1.0;
+  vec3 amb = mix(uGnd, uSky, n.z * 0.5 + 0.5);
+  vec3 col = base * (amb + uSunC * d * sh);
+  float fl = uNight * (1.0 - smoothstep(75.0, 150.0, length(vW.xy)));
+  col += base * fl * vec3(0.78, 0.82, 0.9) * (0.25 + 0.75 * max(n.z, 0.0));
+  col += base * emi * (0.18 + uNight * 1.15);
+  float f = smoothstep(uFogD * 0.55, uFogD * 1.7, distance(vW, uEye));
+  col = mix(col, uFog, f * 0.65);
+  if (abs(vZ - uSel) < 0.5) col = mix(col, vec3(0.04, 0.52, 1.0), 0.28) + 0.04;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+const SG_VS2 = `attribute vec3 aP; attribute float aZ; uniform mat4 uVP; varying float vD; varying float vZ;
+void main(){ vec4 p = uVP * vec4(aP, 1.0); vD = p.z / p.w * 0.5 + 0.5; vZ = aZ; gl_Position = p; }`;
+const SG_FS_SH = `precision highp float; varying float vD; varying float vZ;
+vec4 pack(float d){ vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); e -= e.yzww * vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0); return e; }
+void main(){ gl_FragColor = pack(clamp(vD, 0.0, 0.99999)); }`;
+const SG_FS_PK = `precision mediump float; varying float vD; varying float vZ; void main(){ gl_FragColor = vec4(floor(vZ + 0.5) / 255.0, 0.0, 0.0, 1.0); }`;
+
+function sgInit() {
+  const cv = document.createElement('canvas'); cv.id = 'stadegl';
+  cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;display:block;z-index:0;pointer-events:none';
+  const gl = cv.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl || !gl.getExtension('OES_element_index_uint')) return false;
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
+  SG.pMain = prog(SG_VS, SG_FS); SG.pSh = prog(SG_VS2, SG_FS_SH); SG.pPk = prog(SG_VS2, SG_FS_PK);
+  SG.vb = gl.createBuffer(); SG.ib = gl.createBuffer(); SG.tex = gl.createTexture();
+  // carte d'ombres
+  SG.shN = 2048; SG.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SG.shTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SG.shN, SG.shN, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  SG.shFb = gl.createFramebuffer(); const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SG.shN, SG.shN);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SG.shFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, SG.shTex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('ombres indisponibles');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); SG.ok = null; SG.gl = null; SG.cv = null; SG.sig = ''; });
+  SG.cv = cv; SG.gl = gl; return true;
+}
+function sgAttrs(p) {
+  const gl = SG.gl, st = 14 * 4; gl.bindBuffer(gl.ARRAY_BUFFER, SG.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SG.ib);
+  for (const [nm, sz, off] of [['aP', 3, 0], ['aN', 3, 3], ['aC', 4, 6], ['aT', 3, 10], ['aZ', 1, 13]]) { const l = gl.getAttribLocation(p, nm); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, st, off * 4); }
+}
+function sgUpload() {
+  const S = W.my.stade, club = RM.myClub(W), fill = W.my.lastFill || 0.8;
+  const sig = JSON.stringify([club.id, club.col, club.col2, S, W.my.infra, Math.round(fill * 20), (W.my.sponsors || []).map((s) => s.nom)]);
+  if (sig === SG.sig) return;
+  const gl = SG.gl, M = sgBuild();
+  gl.bindBuffer(gl.ARRAY_BUFFER, SG.vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M.v), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SG.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(M.i), gl.STATIC_DRAW);
+  const nx = RM.nextMyFixture && RM.nextMyFixture(W), adv = nx ? RM.club(W, nx.h === W.my.club ? nx.a : nx.h) : null;
+  const pubs = [...new Set((W.my.sponsors || []).map((s) => s.nom))].slice(0, 7); pubs.push(club.court || club.nom); while (pubs.length < 4) pubs.push(club.nom);
+  const at = sgAtlas({ club: club.col || '#c8102e', court: (club.court || 'RC').toUpperCase(), nom: club.nom, pubs, pel: (W.my.infra.terrain || { lvl: 3 }).lvl, pelWip: !!(W.my.infra.terrain || {}).chantier, ligne: adv ? 'Prochain match : ' + adv.nom : 'Saison ' + W.season.year + '-' + (W.season.year + 1) });
+  gl.bindTexture(gl.TEXTURE_2D, SG.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, at); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  SG.sig = sig; SG.shDirty = true;
+}
+const SG_SUN = sgNorm([-0.42, -0.62, 0.66]);
+function sgLS() { return sgMulM(sgOrtho(-235, 235, -235, 235, 50, 900), sgLook(sgMulV(SG_SUN, 450), [0, 0, 0], [0, 0, 1])); }
+function sgCam(Wd, H) {
+  const c = Math.cos(ST3.yaw), s = Math.sin(ST3.yaw), cp = Math.cos(ST3.pitch), sp = Math.sin(ST3.pitch), d = ST3.dist;
+  const eye = [-d * cp * s, -d * cp * c, d * sp], F = Wd * (Wd < 600 ? 1.25 : 0.95);
+  const P = sgPersp(2 * Math.atan(H / 2 / F), Wd / H, 4, 2600); P[9] = 0.12; // centre un peu plus bas, comme l'ancienne vue
+  return { eye, VP: sgMulM(P, sgLook(eye, [0, 0, 0], [0, 0, 1])) };
+}
+function sgDraw(Wd, H, dpr) {
+  const gl = SG.gl, cv = SG.cv, pw = Math.round(Wd * dpr), ph = Math.round(H * dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  cv.style.height = H + 'px';
+  sgUpload();
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  const LS = sgLS();
+  if (SG.shDirty) {
+    gl.useProgram(SG.pSh); sgAttrs(SG.pSh); gl.bindFramebuffer(gl.FRAMEBUFFER, SG.shFb); gl.viewport(0, 0, SG.shN, SG.shN);
+    gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(gl.getUniformLocation(SG.pSh, 'uVP'), false, LS); gl.drawElements(gl.TRIANGLES, SG.n, gl.UNSIGNED_INT, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); SG.shDirty = false;
+  }
+  const { eye, VP } = sgCam(Wd, H), N = SG.nuit;
+  gl.viewport(0, 0, pw, ph);
+  const sky = N ? [0.05, 0.07, 0.11] : [0.74, 0.82, 0.9]; gl.clearColor(...sky, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const p = SG.pMain, U = (n) => gl.getUniformLocation(p, n); gl.useProgram(p); sgAttrs(p);
+  gl.uniformMatrix4fv(U('uVP'), false, VP); gl.uniformMatrix4fv(U('uLS'), false, LS);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, SG.tex); gl.uniform1i(U('uTex'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SG.shTex); gl.uniform1i(U('uSh'), 1); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform3fv(U('uSun'), N ? sgNorm([0.3, 0.5, 0.8]) : SG_SUN);
+  gl.uniform3fv(U('uSunC'), N ? [0.06, 0.07, 0.1] : [0.86, 0.8, 0.7]);
+  gl.uniform3fv(U('uSky'), N ? [0.1, 0.12, 0.18] : [0.56, 0.62, 0.72]);
+  gl.uniform3fv(U('uGnd'), N ? [0.04, 0.04, 0.05] : [0.34, 0.32, 0.3]);
+  gl.uniform3fv(U('uFog'), sky); gl.uniform3fv(U('uEye'), eye);
+  gl.uniform1f(U('uNight'), N ? 1 : 0); gl.uniform1f(U('uFogD'), Math.max(320, ST3.dist * 1.25)); gl.uniform1f(U('uShS'), 0.7 / SG.shN);
+  gl.uniform1f(U('uSel'), SG.zi[ST3.sel] || -10);
+  gl.drawElements(gl.TRIANGLES, SG.n, gl.UNSIGNED_INT, 0);
+  return VP;
+}
+// étiquettes sur le calque du dessus (mêmes règles que l'ancienne vue)
+function sgLabels(ov, VP, Wd, H, dpr) {
+  const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, Wd, H);
+  const pr = (x, y, z) => { const w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; if (w < 1) return null; return [((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w * 0.5 + 0.5) * Wd, (1 - ((VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w * 0.5 + 0.5)) * H]; };
+  const L = {};
+  for (const [z, b] of Object.entries(SG.box)) { if (z === 'in:terrain' || z === 'eq:loges' || z === 'eq:vip' || z === 'eq:presse' || z === 'eq:eclairage') continue; L[z] = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[5] + 3]; }
+  if (['eq:loges', 'eq:vip', 'eq:presse', 'eq:eclairage'].includes(ST3.sel) && SG.box[ST3.sel]) { const b = SG.box[ST3.sel]; L[ST3.sel] = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[5] + 3]; }
+  const wipOf = (k) => (k.startsWith('in:') ? !!(W.my.infra[k.slice(3)] || {}).chantier : W.my.stade.travaux.some((tw) => tw.tribune === k || 'eq:' + tw.k === k));
+  const order = Object.keys(L).sort((a, b) => ((b === ST3.sel) * 4 + wipOf(b) * 2 + !b.includes(':')) - ((a === ST3.sel) * 4 + wipOf(a) * 2 + !a.includes(':')));
+  ctx.font = '600 11px -apple-system, Inter, sans-serif'; ctx.textAlign = 'center'; const boxes = [];
+  for (const k of order) {
+    const p = pr(...L[k]); if (!p) continue;
+    const t = zoneNom(k), w = ctx.measureText(t).width + 14, wip = wipOf(k), x = clamp(p[0], w / 2 + 4, Wd - w / 2 - 4), y = p[1];
+    if (y < 8 || y > H - 8) continue;
+    const r = [x - w / 2 - 2, y - 12, x + w / 2 + 2, y + 12];
+    if (k !== ST3.sel && boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1])) continue;
+    boxes.push(r);
+    ctx.fillStyle = k === ST3.sel ? 'rgba(10,132,255,0.92)' : wip ? 'rgba(255,159,10,0.92)' : 'rgba(14,16,20,0.78)';
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - 10, w, 20, 10); ctx.fill(); ctx.fillStyle = wip && k !== ST3.sel ? '#000' : '#fff'; ctx.fillText(t, x, y + 4);
+  }
+}
+// appelée par drawStade3d : vrai si la vue 3D WebGL a dessiné
+function stadeGLDraw() {
+  const ov = document.getElementById('stade3d'); if (!ov || !W) return false;
+  if (SG.ok === false) return false;
+  try {
+    if (!SG.gl && !sgInit()) { SG.ok = false; return false; }
+    const slot = document.getElementById('stadeglslot'); if (slot) slot.replaceWith(SG.cv);
+    if (!SG.cv.isConnected) { const card = ov.parentElement; card.insertBefore(SG.cv, ov); }
+    const Wd = ov.clientWidth, H = Wd < 600 ? Math.round(Wd * 1.05) : 520, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (ov.width !== Math.round(Wd * dpr) || ov.height !== Math.round(H * dpr)) { ov.width = Math.round(Wd * dpr); ov.height = Math.round(H * dpr); }
+    ov.style.height = H + 'px'; ov.style.position = 'relative'; ov.style.zIndex = '1'; ov.style.background = 'transparent';
+    const lg = ov.parentElement.querySelector('.legend-tl'); if (lg) { lg.style.zIndex = '2'; lg.style.background = 'rgba(14,16,20,0.62)'; lg.style.color = '#e8eaee'; lg.style.padding = '4px 10px'; lg.style.borderRadius = '10px'; }
+    const oc = ov.parentElement.querySelector('.overlay-ctrl'); if (oc) oc.style.zIndex = '2';
+    const VP = sgDraw(Wd, H, dpr); SG.VP = VP; SG.size = [Wd, H, dpr];
+    sgLabels(ov, VP, Wd, H, dpr); SG.ok = true; return true;
+  } catch (e) { console.warn('Stade 3D : retour à la vue simple.', e); SG.ok = false; if (SG.cv) SG.cv.remove(); return false; }
+}
+// clic : on redessine les zones dans une image cachée et on lit le pixel sous le doigt
+function stadeGLPick(e) {
+  if (!SG.ok || !SG.gl || !SG.size) return false;
+  const gl = SG.gl, [Wd, H, dpr] = SG.size, r = e.target.getBoundingClientRect(), px = Math.round((e.clientX - r.left) * dpr), py = Math.round((H - (e.clientY - r.top)) * dpr);
+  const pw = Math.round(Wd * dpr), ph = Math.round(H * dpr);
+  if (!SG.pkFb || SG.pkSize !== pw + 'x' + ph) {
+    SG.pkFb = SG.pkFb || gl.createFramebuffer(); SG.pkTex = SG.pkTex || gl.createTexture(); SG.pkRb = SG.pkRb || gl.createRenderbuffer();
+    gl.bindTexture(gl.TEXTURE_2D, SG.pkTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, pw, ph, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, SG.pkRb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, pw, ph);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, SG.pkFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, SG.pkTex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, SG.pkRb);
+    SG.pkSize = pw + 'x' + ph;
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SG.pkFb); gl.viewport(0, 0, pw, ph); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(SG.pPk); sgAttrs(SG.pPk); gl.uniformMatrix4fv(gl.getUniformLocation(SG.pPk, 'uVP'), false, SG.VP); gl.drawElements(gl.TRIANGLES, SG.n, gl.UNSIGNED_INT, 0);
+  const px4 = new Uint8Array(4); gl.readPixels(clamp(px, 0, pw - 1), clamp(py, 0, ph - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const z = SG.zones[px4[0]];
+  if (z) { ST3.sel = z; render(); }
+  return true;
+}
+function stadeNuit() { SG.nuit = !SG.nuit; drawStade3d(); const b = document.getElementById('stadenuit'); if (b) b.textContent = SG.nuit ? 'Jour' : 'Soir de match'; }
 
 </script>
 <script>
