@@ -8084,7 +8084,13 @@ function kitGLMesh() {
 // corps, coutures et finitions (col, revers, empiècements). Sans ce fichier, le maillot « gonflé » reste affiché.
 let KITMODELE = null; // promesse partagée (ArrayBuffer ou null)
 function kitGLModele() {
-  if (!KITMODELE) KITMODELE = fetch(window.MODELE_URL || 'modele/maillot.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  // secours (app Claude, qui ne sert pas les .bin) : le même fichier en base64 dans un script maillot.js
+  const parScript = () => new Promise((res) => {
+    const s = document.createElement('script'); s.src = window.MODELE_JS || 'maillot.js';
+    s.onload = () => { try { const t = atob(window.MAILLOT_B64 || ''), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); res(t.length ? u.buffer : null); } catch (e) { res(null); } };
+    s.onerror = () => res(null); document.head.appendChild(s);
+  });
+  if (!KITMODELE) KITMODELE = fetch(window.MODELE_URL || 'modele/maillot.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null).then((b) => b || parScript());
   const K = KGL;
   KITMODELE.then((buf) => {
     if (!buf || KGL !== K || !K) return;
