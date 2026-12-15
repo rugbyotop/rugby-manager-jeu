@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rugby Manager">
 <title>Rugby Manager</title>
+<meta name="claude:search" content="Jeu de gestion d'un club de rugby professionnel, dans l'esprit des simulations de manager sportif. On choisit un club de première ou deuxième division, on compose l'équipe, on règle la tactique, on recrute, on gère l'entraînement, le centre de formation, le stade, les finances, la presse et la vie privée, et on suit les matchs en direct en 2D ou en 3D. Interface sombre façon application, adaptée au téléphone.">
 <style>
 /* =====================================================================
    Maquette V2 : style inspiré des interfaces sobres (grands titres,
@@ -5242,12 +5243,14 @@ window.PHOTOS = {};
 (function (RM) {
   'use strict';
   const KEY = 'rugbymanager.';
-  RM.store = (typeof localStorage !== 'undefined') ? localStorage : (() => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; })();
+  // stockage du navigateur : dans certaines apps (cadre protégé), y accéder lève une erreur -> mémoire de secours
+  const lsOk = (() => { try { const t = globalThis.localStorage; if (!t) return null; t.setItem('rm.t', '1'); t.removeItem('rm.t'); return t; } catch (e) { return null; } })();
+  RM.store = lsOk ? lsOk : (() => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; })();
   // Les données des parties vont dans IndexedDB (grand espace, plusieurs centaines de Mo) ; la liste des parties reste
   // dans localStorage. Sans IndexedDB (tests en Node, navigateur très ancien), tout reste dans RM.store.
-  const hasIDB = typeof indexedDB !== 'undefined';
+  const hasIDB = (() => { try { return typeof indexedDB !== 'undefined' && !!indexedDB; } catch (e) { return false; } })();
   let dbP = null;
-  const idb = () => dbP || (dbP = new Promise((ok, ko) => { const r = indexedDB.open('rugbymanager', 1); r.onupgradeneeded = () => r.result.createObjectStore('saves'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
+  const idb = () => dbP || (dbP = new Promise((ok, ko) => { let r; try { r = indexedDB.open('rugbymanager', 1); } catch (e) { ko(e); return; } r.onupgradeneeded = () => r.result.createObjectStore('saves'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
   const idbDo = (mode, fn) => idb().then((db) => new Promise((ok, ko) => { const tx = db.transaction('saves', mode), st = tx.objectStore('saves'), rq = fn(st); tx.oncomplete = () => ok(rq && rq.result); tx.onerror = () => ko(tx.error); tx.onabort = () => ko(tx.error); }));
   async function putData(slot, data) {
     if (hasIDB) { try { await idbDo('readwrite', (st) => st.put(data, slot)); RM.store.removeItem(KEY + 'save.' + slot); return; } catch (e) { /* repli sur localStorage */ } }
@@ -5902,6 +5905,9 @@ function radar(vals, labels, col, ref) {
 // ---------- Fenêtres, notifications, onglets ----------
 function modal(html, wide) { $('modal').className = 'modal' + (wide ? ' wide' : ''); $('modal').innerHTML = html + `<button class="mclose" onclick="closeModal()" title="Fermer">×</button>`; $('mbg').classList.add('on'); }
 function closeModal() { $('mbg').classList.remove('on'); }
+// confirmation intégrée au jeu (les fenêtres du navigateur sont bloquées dans certaines apps)
+let ASKFN = null;
+function askBox(msg, yes, fn, no) { ASKFN = fn; modal(`<h2 style="margin-top:0">${msg}</h2><div class="row" style="gap:8px;margin-top:14px"><button class="btn pri" onclick="const f=ASKFN;ASKFN=null;closeModal();f&&f()">${yes}</button><button class="btn ghost" onclick="ASKFN=null;closeModal()">${no || 'Annuler'}</button></div>`); }
 let toastT = null;
 function toast(msg, kind) { const t = $('toast'); t.innerHTML = msg; t.className = 'toast on ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast'; }, 3800); }
 const tabs = (cur, list, fn) => `<div class="tabs2">${list.map(([k, l]) => `<button class="${cur === k ? 'on' : ''}" onclick="${fn}('${k}')">${l}</button>`).join('')}</div>`;
@@ -5947,7 +5953,7 @@ const MENU = [
   ['Partie', [['sauvegardes', 'save', 'Sauvegardes']]]
 ];
 
-function go(screen, arg) { if (UI.screen === 'match' && screen !== 'match' && typeof liveLeave === 'function' && !liveLeave()) return; if (UI.screen !== screen || UI.arg !== arg) UI.hist.push([UI.screen, UI.arg]); UI.screen = screen; UI.arg = arg === undefined ? null : arg; closeModal(); menuToggle(false); if (screen === 'inbox' && arg === undefined && typeof inboxRead !== 'undefined') inboxRead = false; render(); $('main').scrollTop = 0; window.scrollTo(0, 0); }
+function go(screen, arg) { if (UI.screen === 'match' && screen !== 'match' && typeof liveLeave === 'function' && !liveLeave(screen, arg)) return; if (UI.screen !== screen || UI.arg !== arg) UI.hist.push([UI.screen, UI.arg]); UI.screen = screen; UI.arg = arg === undefined ? null : arg; closeModal(); menuToggle(false); if (screen === 'inbox' && arg === undefined && typeof inboxRead !== 'undefined') inboxRead = false; render(); $('main').scrollTop = 0; window.scrollTo(0, 0); }
 function back() { const h = UI.hist.pop(); if (h) { UI.screen = h[0]; UI.arg = h[1]; render(); } }
 function fiche(id) { go('joueur', id); }
 
@@ -6067,7 +6073,7 @@ function renderTitle() {
     </div>
     <div class="card"><h3>Parties enregistrées</h3>
       ${slots.length ? slots.map((s) => `<div class="li"><div class="crest" style="width:30px;height:30px;border-radius:9px;background:${s.col};font-size:10px">${esc((s.club || '?').slice(0, 2).toUpperCase())}</div><div style="flex:1"><b>${esc(s.nom)}</b><div class="mut tiny">${esc(s.club)} · ${RM.fdate(s.date)} · saison ${esc(s.saison)}${s.rang ? ' · ' + s.rang + 'e' : ''} · enregistrée le ${new Date(s.savedAt).toLocaleString('fr-FR')}</div></div><button class="btn sm pri" onclick="loadSlot('${s.slot}')">Reprendre</button><button class="btn sm ghost" onclick="delSlot('${s.slot}')" title="Supprimer">×</button></div>`).join('') : '<div class="mut small">Aucune partie pour l\'instant.</div>'}
-      <div style="margin-top:14px"><label class="btn">${ic('save', 14)} Importer un fichier de sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importFile(this)"></label></div>
+      <div style="margin-top:14px"><label class="btn">${ic('save', 14)} Importer un fichier de sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importFile(this)"></label> <button class="btn ghost" onclick="pasteSave()">Coller une sauvegarde</button></div>
       <div class="mut small" style="margin-top:10px">Les parties sont gardées dans ce navigateur, sur cet ordinateur. Exporte-les en fichier pour les conserver ailleurs.</div>
     </div>
   </div></div>`;
@@ -6097,12 +6103,20 @@ function importFile(inp) {
   rd.onload = async () => { try { W = RM.importJSON(rd.result); UI.slot = 'p' + Date.now(); await RM.save(W, UI.slot, RM.myClub(W).nom + ' (importée)'); UI.screen = 'accueil'; render(); toast('Partie importée.'); } catch (e) { toast(esc(e.message), 'ko'); } };
   rd.readAsText(f);
 }
-function exportFile() {
+// dans l'app Claude, l'enregistrement d'un fichier passe par le service « downloads » (sinon : copier-coller)
+let DLS; try { if (window.claude && window.claude.use) window.claude.use('downloads').then((d) => { DLS = d; }, () => { DLS = null; }); } catch (e) { }
+async function exportFile() {
+  if (DLS) { try { await DLS.save({ filename: `rugby-manager-${RM.myClub(W).court}-${W.date}.json`, data: RM.exportJSON(W) }); W.my.lastExport = Date.now(); autosave(); render(); toast('Partie exportée.'); return; } catch (e) { /* refusé : on propose la copie */ } }
   const blob = new Blob([RM.exportJSON(W)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `rugby-manager-${RM.myClub(W).court}-${W.date}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  a.download = `rugby-manager-${RM.myClub(W).court}-${W.date}.json`; try { a.click(); } catch (e) { } setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   W.my.lastExport = Date.now(); autosave(); render();
+  // dans certaines apps, le téléchargement est bloqué : on propose de copier la sauvegarde en texte
+  modal(`<h2>Exporter la partie</h2><div class="small">Si aucun fichier n'a été téléchargé (c'est le cas dans l'app Claude), copie la sauvegarde : tu pourras la coller dans « Coller une sauvegarde » sur un autre appareil, ou la garder dans une note.</div><div class="row" style="gap:8px;margin-top:12px"><button class="btn pri" onclick="copySave(this)">Copier la sauvegarde</button><button class="btn ghost" onclick="closeModal()">Fermer</button></div>`);
 }
+async function copySave(b) { try { await navigator.clipboard.writeText(RM.exportJSON(W)); b.textContent = 'Copiée !'; } catch (e) { toast('La copie est bloquée ici. Utilise le fichier sur le site.', 'ko'); } }
+function pasteSave() { modal(`<h2>Coller une sauvegarde</h2><div class="mut small">Colle ici le texte copié avec « Copier la sauvegarde ».</div><textarea id="pastesv" class="inp" style="width:100%;height:140px;margin-top:8px"></textarea><div class="row" style="gap:8px;margin-top:10px"><button class="btn pri" onclick="pasteSaveGo()">Importer</button><button class="btn ghost" onclick="closeModal()">Annuler</button></div>`); }
+async function pasteSaveGo() { try { W = RM.importJSON($('pastesv').value); UI.slot = 'p' + Date.now(); await RM.save(W, UI.slot, RM.myClub(W).nom + ' (importée)'); closeModal(); UI.screen = 'accueil'; render(); toast('Partie importée.'); } catch (e) { toast(esc(e.message), 'ko'); } }
 function quitter() { W = null; UI.slot = null; render(); }
 // Enregistre aussi les décisions prises sans avancer le temps (composition, messages, entraînement…) :
 // toutes les 30 s s'il y a eu un changement, et dès que l'appli passe en arrière-plan ou que l'onglet se ferme.
@@ -6940,7 +6954,8 @@ S.sauvegardes = () => {
 };
 function setPhotos(k) { W.opts.photos = k === 'oui'; render(); }
 async function saveNow() { await RM.save(W, UI.slot); toast('Partie enregistrée.'); render(); }
-async function saveAs() { const n = prompt('Nom de la sauvegarde', RM.myClub(W).nom + ' (copie)'); if (!n) return; UI.slot = 's' + Date.now(); await RM.save(W, UI.slot, n.slice(0, 40)); toast('Enregistrée sous « ' + esc(n.slice(0, 40)) + ' ».'); render(); }
+function saveAs() { modal(`<h2>Enregistrer sous</h2><label class="f">Nom de la sauvegarde</label><input class="inp" id="saveasn" value="${esc(RM.myClub(W).nom + ' (copie)')}" style="width:100%"><div class="row" style="gap:8px;margin-top:12px"><button class="btn pri" onclick="saveAsGo()">Enregistrer</button><button class="btn ghost" onclick="closeModal()">Annuler</button></div>`); }
+async function saveAsGo() { const n = ($('saveasn').value || '').trim(); closeModal(); if (!n) return; UI.slot = 's' + Date.now(); await RM.save(W, UI.slot, n.slice(0, 40)); toast('Enregistrée sous « ' + esc(n.slice(0, 40)) + ' ».'); render(); }
 
 </script>
 <script>
@@ -7354,10 +7369,10 @@ function startLive() {
   requestAnimationFrame(liveLoop);
 }
 // quitter l'écran pendant le match : le reste est simulé (appelé par go())
-function liveLeave() {
+function liveLeave(screen, arg) {
   if (!LIVE || LIVE.done) return true;
-  if (!confirm('Quitter le match ? La fin sera simulée sans toi.')) return false;
-  RM.runMatch(LIVE.m); liveFinish(); return true;
+  askBox('Quitter le match ? La fin sera simulée sans toi.', 'Quitter et simuler la fin', () => { if (!LIVE || LIVE.done) return; RM.runMatch(LIVE.m); liveFinish(); closeModal(); go(screen, arg); });
+  return false;
 }
 
 S.match = () => {
@@ -7376,7 +7391,7 @@ const CAMS = [['top', 'Dessus'], ['tv', 'TV 3D'], ['behind', 'Derrière l\'actio
 function liveCam(k) { LIVE.cam = k; W.my.conf.cam = k; LIVE3D.reset = true; const lab = CAMS.find((c) => c[0] === k)[1]; document.querySelectorAll('.live-ctl .seg button').forEach((b) => { if (CAMS.some((c) => c[1] === b.textContent)) b.classList.toggle('on', b.textContent === lab); }); }
 function livePause() { if (!LIVE) return; LIVE.paused = !LIVE.paused; $('lpause').innerHTML = LIVE.paused ? ic('play', 14) + ' Reprendre' : ic('pause', 14) + ' Pause'; }
 function liveSpeed(k) { LIVE.speed = k; const lab = SPEEDS.find((s) => s[0] === k)[1]; document.querySelectorAll('.live-ctl .seg button').forEach((b) => { if (SPEEDS.some((s) => s[1] === b.textContent)) b.classList.toggle('on', b.textContent === lab); }); }
-function liveToEnd() { if (!LIVE || LIVE.done) return; if (!confirm('Simuler directement la fin du match ?')) return; LIVE.queue = []; RM.runMatch(LIVE.m); liveFinish(); }
+function liveToEnd() { if (!LIVE || LIVE.done) return; LIVE.ask = 'fin'; askBox('Simuler directement la fin du match ?', 'Aller à la fin', () => { if (!LIVE || LIVE.done) return; LIVE.ask = null; LIVE.queue = []; RM.runMatch(LIVE.m); liveFinish(); }); }
 
 // ---------- Boucle d'animation ----------
 function liveLoop(now) {
