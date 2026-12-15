@@ -407,6 +407,8 @@ body.aopen #apanel { display: flex; }
 /* ---------- Maillot ---------- */
 .kitcv { width: 100%; display: block; margin: 8px 0; cursor: grab; border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.07), rgba(255,255,255,0) 70%); }
 .kitcv:active { cursor: grabbing; }
+.kitflat { width: 100%; display: block; margin-top: 10px; border-radius: 14px; background: rgba(255,255,255,.04); cursor: pointer; }
+.kitchip.on { background: var(--accent, #2f7cf6); color: #fff; border-color: transparent; }
 .kcols { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .kcol { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--txt2); cursor: pointer; }
 .kcol input[type=color] { width: 34px; height: 34px; border: 0; padding: 0; border-radius: 8px; background: none; cursor: pointer; }
@@ -2515,8 +2517,8 @@ window.PHOTOS = {};
   }
   RM.makeStaff = makeStaff;
   RM.fillSquad = fillSquad; RM.assignContracts = assignContracts;
-  RM.makeYouth = (W, clubId, age, q) => {
-    const poste = RM.weighted(Object.entries(RM.SQUAD_DIST));
+  RM.makeYouth = (W, clubId, age, q, posteImpose) => {
+    const poste = posteImpose || RM.weighted(Object.entries(RM.SQUAD_DIST));
     const y = RM.makePlayer(W, { poste, club: clubId, age, cible: 47 + (age - 16) * 3.2 + q + RM.gauss(3.5), nat: RM.chance(0.9) ? 'France' : RM.pick(['Fidji', 'Géorgie', 'Tonga', 'Portugal']) });
     y.jiff = true;
     y.pa = clamp(Math.round(RM.ovr(y) + 10 + RM.rnd(4, 24) + q * 0.6 + (RM.chance(0.07) ? 10 : 0)), RM.ovr(y) + 4, 94);
@@ -4506,9 +4508,9 @@ window.PHOTOS = {};
         if (k.yid) return 'Déjà au centre.';
         if (k.age < 15) return `${k.prenom} est trop jeune pour le centre de formation (15 ans minimum).`;
         const q = (RM.il(W, 'formation') - 2) * 2;
-        const y = RM.makeYouth(W, W.my.club, k.age, q + (k.talent - 60) / 8);
+        const y = RM.makeYouth(W, W.my.club, k.age, q + (k.talent - 60) / 8, k.poste); // ses qualités sont tirées pour son vrai poste
         Object.assign(y, { prenom: k.prenom, nom: W.my.manager.nom, nat: 'France', jiff: true, kid: true, kidId: k.id, poste: y.poste });
-        y.poste = k.poste; y.pa = clamp(Math.round(56 + k.talent * 0.38), RM.ovr(y) + 6, 96);
+        y.poste = k.poste; y.pa = clamp(Math.round(56 + k.talent * 0.38), RM.ovr(y) + 6, 96); if ((k.postes2 || []).length) { y.postes2 = k.postes2.slice(); if (!(y.traits || []).includes('polyvalent')) y.traits = (y.traits || []).concat('polyvalent'); }
         W.players[y.id] = y; W.my.know[y.id] = 100;
         k.yid = y.id; k.etape = 'centre'; k.sport = 'Centre de formation du club';
         t = `${k.prenom} ${W.my.manager.nom} intègre le centre de formation du club (${RM.POSTES[y.poste].toLowerCase()}).`;
@@ -7035,7 +7037,7 @@ S.vie = () => {
     if (p && p.jeune && p.age >= 18) acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'pro')">Contrat pro</button>`);
     if (p) acts.push(`<button class="btn sm" onclick="fiche(${p.id})">Sa fiche joueur</button>`);
     const path = ['autre', 'ecole', 'pole', 'centre', 'espoirs', 'pro'], idx = path.indexOf(k.etape);
-    return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : `<span class="kidav">${k.age < 4 ? '👶' : k.genre === 'f' ? '👧' : '👦'}</span>`}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
+    return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : `<span class="kidav">${k.age < 4 ? '👶' : k.genre === 'f' ? '👧' : '👦'}</span>`}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') + ((k.postes2 || []).length ? ' (aussi ' + esc(k.postes2.map((q) => (RM.POSTES[q] || q).toLowerCase()).join(', ')) + ')' : '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
       <div style="text-align:right">${k.age >= 6 ? `${stars(st.cur, st.hi, 13)}<div class="mut tiny">${st.sur ? 'Potentiel ' + st.lo + ' à ' + st.hi + ' ★' : 'Potentiel encore flou'}</div>` : '<div class="mut tiny">Trop jeune pour juger</div>'}</div></div>
       ${k.age >= 6 ? `<div class="kidpath">${path.map((e, i) => `<span class="${i < idx ? 'past' : i === idx ? 'now' : ''}">${esc(etape[e])}</span>`).join('')}</div>` : ''}${k.etape === 'ailleurs' ? '<div class="mut small" style="margin-top:6px">Il a quitté le club et poursuit sa carrière ailleurs.</div>' : ''}
       <div class="row small" style="margin:8px 0 4px"><span class="mut" style="width:120px">Lien avec toi</span><div style="flex:1">${bar(k.lien, 100, k.lien >= 60 ? 'var(--green)' : k.lien >= 35 ? 'var(--yellow)' : 'var(--red)')}</div></div>
@@ -7812,14 +7814,17 @@ S.marque = () => {
   <div class="grid" style="align-self:start"><div class="card"><h3>Personnaliser ${kitSide === 'dom' ? 'la tenue domicile' : 'la tenue extérieur'}</h3>
     <div class="mut small">Motif</div><div style="margin:4px 0 10px">${segB(k.motif, RM.MOTIFS.map(([m, l]) => [m, l]), 'setKitMotif')}</div>
     <div class="kcols">${col('c1', 'Couleur principale')}${col('c2', 'Couleur du motif')}${col('c3', 'Col et liserés')}${col('short', 'Short')}${col('bas', 'Chaussettes')}</div>
+    <div class="mut small" style="margin-top:10px">Manches</div><div style="margin:4px 0">${segB(k.manches || '', [['', 'Comme le maillot'], ['c2', 'Couleur du motif'], ['c3', 'Couleur des liserés']], 'setKitOpt.bind(null,\'manches\')')}</div>
+    <div class="mut small">Couleur du nom et du numéro</div><div style="margin:4px 0">${segB(k.floc || '', [['', 'Automatique'], ['#ffffff', 'Blanc'], ['#111111', 'Noir'], ['c3', 'Liserés']], 'setKitOpt.bind(null,\'floc\')')}</div>
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm ghost" onclick="kitReset()">Revenir à la tenue actuelle</button><button class="btn sm ghost" onclick="kitHisto()">Couleurs historiques du club</button></div></div>
     <div class="card"><h3>Ce qu'ils en pensent ${changed ? '<span class="mut small">(projet)</span>' : ''}</h3>
     <div class="row" style="gap:16px;margin-bottom:8px"><div>${ring(att, att >= 65 ? 'var(--green)' : att >= 45 ? 'var(--yellow)' : 'var(--red)', 58, 'Domicile', att + ' / 100')}</div><div>${ring(attE, attE >= 65 ? 'var(--green)' : attE >= 45 ? 'var(--yellow)' : 'var(--red)', 58, 'Extérieur', attE + ' / 100')}</div></div>
     ${RM.avisKit(W, D.dom).map(([qui, txt, v]) => `<div class="li"><span class="dot" style="background:${v >= 60 ? 'var(--green)' : v >= 40 ? 'var(--yellow)' : 'var(--red)'};margin-top:6px"></span><div style="flex:1"><b class="small">${esc(qui)}</b><div class="small mut2">${esc(txt)}</div></div></div>`).join('')}
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" ${changed && canPresent ? '' : 'disabled'} onclick="kitPresent()">Présenter la nouvelle tenue (${fk(RM.coutNouvelleTenue)})</button></div>
-    <div class="mut tiny" style="margin-top:6px">${canPresent ? 'Une nouvelle tenue par saison. Une présentation réussie donne un coup de neuf aux ventes pendant quelques mois.' : 'Une nouvelle tenue a déjà été présentée cette saison : tes changements serviront de projet pour la saison prochaine.'} La couleur principale du maillot domicile compte beaucoup pour les supporters.</div></div></div></div>`;
+    <div class="mut tiny" style="margin-top:6px">${canPresent ? 'Une nouvelle tenue par saison. Une présentation réussie donne un coup de neuf aux ventes pendant quelques mois.' : 'Une nouvelle tenue a déjà été présentée cette saison : tes changements serviront de projet pour la saison prochaine.'} La couleur principale du maillot domicile compte beaucoup pour les supporters.</div></div></div></div>` + kitFlatCard();
 };
 function setKitSide(s) { kitSide = s; render(); }
+function setKitOpt(key, v) { kitDraftInit()[kitSide][key] = v; render(); }
 function setKitMotif(m) { kitDraftInit()[kitSide].motif = m; render(); }
 function kitCol(key, v, full) { kitDraftInit()[kitSide][key] = v; if (full) render(); else kitDraw(); }
 function kitReset() { kitDraft = null; render(); }
@@ -7975,7 +7980,7 @@ AFTER.marque = () => {
   cv.onpointermove = (e) => { if (!kitDrag) return; kitAngle = kitDrag.a + (e.clientX - kitDrag.x) / 70; kitDraw(); };
   cv.ondblclick = () => { kitAuto = !kitAuto; kitLoop(); };
   cv.onpointerup = cv.onpointercancel = () => { kitDrag = null; };
-  kitDraw(); kitLoop();
+  kitDraw(); kitLoop(); kitFlatInit();
 };
 
 
@@ -8108,40 +8113,142 @@ function kitGLModele() {
     } catch (e) { console.warn('modèle de maillot illisible', e); }
   });
 }
-// Le design projeté sur le vrai modèle : repère « d » = coordonnées du modèle × 100 (x vers la droite du spectateur,
-// y vers le bas), col en haut à d.y = -100, bas du maillot à +100, corps entre ±40, manches jusqu'à ±78 (d.y -80 à -5).
-function kitGLTexture2(k, sp, equip, pl, num) {
-  const c = KGL.tc2; c.width = 2048; c.height = 1024; const x = c.getContext('2d');
+// Éléments placés sur le maillot (repère « d ») : [clé, libellé, face (0 avant, 1 dos), largeur, hauteur, x, y]
+const KIT_EL = [
+  ['poitrine', 'Sponsor poitrine', 0, 52, 15, 0, -38], ['col', 'Sponsor sous le col', 0, 30, 6, 0, -16],
+  ['equip', 'Équipementier', 0, 15, 5, -19, -66], ['ecusson', 'Écusson', 0, 12, 15, 19, -66],
+  ['epaules', 'Épaules', 0, 15, 4.5, 30, -84],
+  ['dos_haut', 'Sponsor haut du dos', 1, 40, 8, 0, -80], ['nom', 'Nom', 1, 50, 7, 0, -64],
+  ['numero', 'Numéro', 1, 30, 30, 0, -33], ['dos_bas', 'Sponsor bas du dos', 1, 44, 9, 0, 40],
+];
+function kitPosAll(side) { const M = RM.marqueInit(W); if (!M.pos) M.pos = { dom: {}, ext: {} }; if (!M.pos[side]) M.pos[side] = {}; return M.pos[side]; }
+function kitPos(side, key) { const e = KIT_EL.find((q) => q[0] === key), p = kitPosAll(side)[key]; return { x: p ? p[0] : e[5], y: p ? p[1] : e[6], s: p ? p[2] : 1, w: e[3], h: e[4] }; }
+function kitCtx() {
+  const sp = (slot) => { const x = RM.slotSponsor(W, slot); return x ? x.nom : null; };
+  const equip = (W.my.sponsors.find((x) => x.type === 'Équipementier') || {}).nom;
+  const pl = W.players[kitPlayer], num = pl ? ({ PG: 1, TA: 2, PD: 3, '2L': 4, '3L': 6, '3C': 8, DM: 9, DO: 10, AI: 11, CE: 12, AR: 15 }[pl.poste] || 10) : 10;
+  return { sp, equip, pl, num };
+}
+// Le design à plat, face (moitié gauche) et dos (moitié droite, vu de derrière), 2048 × 1024 ; servi à la 3D et à l'éditeur à plat
+let KITC2 = null, KITC2sig = '';
+function kitDesign(k) {
+  const { sp, equip, pl, num } = kitCtx();
+  const sig = JSON.stringify([k, kitPosAll(kitSide), W.my.sponsors.map((x) => x.nom + x.slot), kitPlayer, RM.myClub(W).court]);
+  if (KITC2 && sig === KITC2sig) return { c: KITC2, neuf: false };
+  KITC2sig = sig; if (!KITC2) KITC2 = document.createElement('canvas');
+  const c = KITC2; c.width = 2048; c.height = 1024; const x = c.getContext('2d');
   const logoBg = kitLum(k.c1) > 0.6 ? '#1a1a1a' : '#ffffff';
+  const coul = (v) => (v === 'c2' ? k.c2 : v === 'c3' ? k.c3 : v);
+  const floc = k.floc ? coul(k.floc) : (kitLum(k.c1) > 0.6 ? '#1a1a1a' : '#ffffff');
+  const P = (key) => kitPos(kitSide, key);
   for (const back of [false, true]) {
     x.save(); x.beginPath(); x.rect(back ? 1024 : 0, 0, 1024, 1024); x.clip();
     x.translate(back ? 1536 : 512, 512); x.scale(5.12, 5.12);
     // motif : mêmes dessins que la vue à plat, recalés sur la hauteur du vrai maillot
     x.save(); x.scale(1 / 1.07, 1 / 1.07); x.translate(0, 45); kitPattern(x, k, back); x.restore();
+    if (k.manches) { x.fillStyle = coul(k.manches); for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(sd * 46, -100); x.lineTo(sd * 100, -100); x.lineTo(sd * 100, -2); x.lineTo(sd * 50, -12); x.lineTo(sd * 47, -40); x.closePath(); x.fill(); } }
+    const logo = (key, txt) => { const p = P(key); kitLogo(x, txt, p.x, p.y, p.w * p.s, p.h * p.s, logoBg); };
     if (!back) {
-      kitLogo(x, sp('poitrine'), 0, -38, 52, 15, logoBg);
-      if (equip) kitLogo(x, equip.split(' ')[0], -19, -66, 15, 5, logoBg);
-      // écusson : initiales du club, côté cœur
-      x.fillStyle = k.c3; x.beginPath(); x.moveTo(13, -72); x.lineTo(25, -72); x.lineTo(25, -64); x.quadraticCurveTo(19, -57, 13, -64); x.closePath(); x.fill();
-      x.fillStyle = k.c1; x.font = '800 4.2px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((RM.myClub(W).court || 'RC').slice(0, 3).toUpperCase(), 19, -66.5);
-      kitLogo(x, sp('epaules'), -30, -84, 15, 4.5, logoBg); kitLogo(x, sp('epaules'), 30, -84, 15, 4.5, logoBg);
-      kitLogo(x, sp('col'), 0, -16, 30, 6, logoBg);
+      logo('poitrine', sp('poitrine')); logo('col', sp('col'));
+      if (equip) logo('equip', equip.split(' ')[0]);
+      const e = P('ecusson'); x.save(); x.translate(e.x, e.y + 1); x.scale(e.s, e.s);
+      x.fillStyle = k.c3; x.beginPath(); x.moveTo(-6, -6); x.lineTo(6, -6); x.lineTo(6, 2); x.quadraticCurveTo(0, 9, -6, 2); x.closePath(); x.fill();
+      x.fillStyle = k.c1; x.font = '800 4.2px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((RM.myClub(W).court || 'RC').slice(0, 3).toUpperCase(), 0, -1.5); x.restore();
+      const ep = P('epaules'), t = sp('epaules'); kitLogo(x, t, -ep.x, ep.y, ep.w * ep.s, ep.h * ep.s, logoBg); kitLogo(x, t, ep.x, ep.y, ep.w * ep.s, ep.h * ep.s, logoBg);
     } else {
-      kitLogo(x, sp('dos_haut'), 0, -80, 40, 8, logoBg);
-      x.fillStyle = kitLum(k.c1) > 0.6 ? '#1a1a1a' : '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-      x.font = '700 7px -apple-system, system-ui, sans-serif'; x.fillText(pl ? pl.nom.toUpperCase().slice(0, 14) : '', 0, -62);
-      x.font = '800 38px -apple-system, system-ui, sans-serif'; x.fillText(String(num), 0, -20);
-      kitLogo(x, sp('dos_bas'), 0, 40, 44, 9, logoBg);
+      logo('dos_haut', sp('dos_haut')); logo('dos_bas', sp('dos_bas'));
+      x.fillStyle = floc; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const n = P('nom'); x.font = `700 ${7 * n.s}px -apple-system, system-ui, sans-serif`; x.fillText(pl ? pl.nom.toUpperCase().slice(0, 14) : '', n.x, n.y);
+      const u = P('numero'); x.font = `800 ${38 * u.s}px -apple-system, system-ui, sans-serif`; x.fillText(String(num), u.x, u.y + 2 * u.s);
     }
     // logos de manches (le spectateur voit la manche droite du joueur à gauche de face, à droite de dos)
     const mg = back ? sp('manche_g') : sp('manche_d'), md = back ? sp('manche_d') : sp('manche_g');
     kitLogo(x, mg, -62, -48, 16, 5.5, logoBg); kitLogo(x, md, 62, -48, 16, 5.5, logoBg);
     x.restore();
   }
+  return { c, neuf: true };
+}
+function kitGLTexture2(k) {
+  const d = kitDesign(k); if (!d.neuf && KGL.tex2ok === KITC2sig) return; KGL.tex2ok = KITC2sig;
   const g = KGL.gl; g.bindTexture(g.TEXTURE_2D, KGL.tex2);
   g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
-  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c);
+  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, d.c);
   g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+}
+// ---------- Éditeur à plat : placer et dimensionner les logos ----------
+let kitSel = 'poitrine', kitFlatDrag = null, kitFlatRaf = 0;
+function kitSilhouette(x, back) {
+  const R = [[16, -100], [47, -91], [63, -80], [72, -55], [79, -8], [49, -14], [50, 0], [51, 100]];
+  x.beginPath(); x.moveTo(-16, -100); x.lineTo(0, back ? -95 : -82);
+  for (const [a, b] of R) x.lineTo(a, b);
+  for (const [a, b] of R.slice().reverse()) x.lineTo(-a, b);
+  x.closePath();
+}
+function kitFlatGeo(cv) { const Wd = cv.clientWidth || 340, H = Math.round(Math.min(360, Wd * 0.62)); const sc = Math.min((Wd / 2) / 172, (H - 26) / 206); return { Wd, H, sc, cx: [Wd / 4, Wd * 3 / 4], cy: 14 + H / 2 }; }
+function kitFlatDraw() {
+  const cv = $('kitflat'); if (!cv || !W) return;
+  const G = kitFlatGeo(cv), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(G.Wd * dpr) || cv.height !== Math.round(G.H * dpr)) { cv.width = Math.round(G.Wd * dpr); cv.height = Math.round(G.H * dpr); cv.style.height = G.H + 'px'; }
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, G.Wd, G.H);
+  const k = kitDraftInit()[kitSide], d = kitDesign(k), { sp, equip } = kitCtx();
+  for (const f of [0, 1]) {
+    x.save(); x.translate(G.cx[f], G.cy); x.scale(G.sc, G.sc);
+    x.save(); kitSilhouette(x, f === 1); x.clip(); x.drawImage(d.c, f * 1024, 0, 1024, 1024, -100, -100, 200, 200); x.restore();
+    x.lineWidth = 1 / G.sc * 1.2; x.strokeStyle = 'rgba(255,255,255,.35)'; kitSilhouette(x, f === 1); x.stroke();
+    // emplacements : vides en pointillés, sélectionné en surbrillance
+    for (const e of KIT_EL) {
+      if (e[2] !== f) continue;
+      const p = kitPos(kitSide, e[0]), w = p.w * p.s, h = p.h * p.s, sel = e[0] === kitSel;
+      const vide = ['poitrine', 'col', 'epaules', 'dos_haut', 'dos_bas'].includes(e[0]) ? !sp(e[0]) : e[0] === 'equip' ? !equip : false;
+      for (const px of e[0] === 'epaules' ? [-p.x, p.x] : [p.x]) {
+        if (!sel && !vide) continue;
+        x.setLineDash(sel ? [] : [2, 1.5]); x.lineWidth = (sel ? 2 : 1) / G.sc; x.strokeStyle = sel ? '#4da3ff' : 'rgba(255,255,255,.55)';
+        x.strokeRect(px - w / 2 - 1, p.y - h / 2 - 1, w + 2, h + 2);
+        if (vide && !sel) { x.fillStyle = 'rgba(255,255,255,.55)'; x.font = `600 ${Math.min(5, h * 0.7)}px -apple-system, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('libre', px, p.y); }
+      }
+      x.setLineDash([]);
+    }
+    x.restore();
+    x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '600 11px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(f ? 'Dos' : 'Face', G.cx[f], 12);
+  }
+}
+function kitFlatHit(cv, e) {
+  const r = cv.getBoundingClientRect(), G = kitFlatGeo(cv), px = e.clientX - r.left, py = e.clientY - r.top, f = px < G.Wd / 2 ? 0 : 1;
+  const dx = (px - G.cx[f]) / G.sc, dy = (py - G.cy) / G.sc;
+  for (const el of KIT_EL.filter((q) => q[2] === f).reverse()) {
+    const p = kitPos(kitSide, el[0]), w = p.w * p.s + 4, h = p.h * p.s + 4;
+    for (const sx of el[0] === 'epaules' ? [-1, 1] : [1]) if (Math.abs(dx - sx * p.x) <= w / 2 && Math.abs(dy - p.y) <= h / 2) return { key: el[0], sx, ox: dx - sx * p.x, oy: dy - p.y, f };
+  }
+  return { key: null, f, dx, dy };
+}
+function kitFlatMaj() { cancelAnimationFrame(kitFlatRaf); kitFlatRaf = requestAnimationFrame(() => { kitFlatDraw(); kitDraw(); }); }
+function kitSetPos(key, x, y, s) { const P = kitPosAll(kitSide), p = kitPos(kitSide, key); P[key] = [Math.round(Math.max(-78, Math.min(78, x)) * 10) / 10, Math.round(Math.max(-98, Math.min(98, y)) * 10) / 10, s == null ? p.s : s]; }
+function kitChoisir(key) { kitSel = key; render(); }
+function kitTaille(v) { const p = kitPos(kitSide, kitSel); kitSetPos(kitSel, p.x, p.y, Math.round(v) / 100); kitFlatMaj(); const o = $('kittaillev'); if (o) o.textContent = Math.round(v) + ' %'; }
+function kitPosReset() { const M = RM.marqueInit(W); if (M.pos) M.pos[kitSide] = {}; autosave(); render(); toast('Logos remis à leur place.'); }
+function kitFlatInit() {
+  const cv = $('kitflat'); if (!cv) return;
+  cv.style.touchAction = 'none';
+  cv.onpointerdown = (e) => {
+    const h = kitFlatHit(cv, e); if (!h.key) return;
+    kitFlatDrag = h; if (kitSel !== h.key) { kitSel = h.key; const lab = $('kitsel'); if (lab) lab.textContent = KIT_EL.find((q) => q[0] === h.key)[1]; const t = $('kittaille'); if (t) { t.value = Math.round(kitPos(kitSide, h.key).s * 100); $('kittaillev').textContent = t.value + ' %'; } document.querySelectorAll('.kitchip').forEach((b) => b.classList.toggle('on', b.dataset.k === h.key)); }
+    cv.setPointerCapture(e.pointerId); kitFlatMaj();
+  };
+  cv.onpointermove = (e) => {
+    if (!kitFlatDrag) return; const r = cv.getBoundingClientRect(), G = kitFlatGeo(cv), f = kitFlatDrag.f;
+    const dx = (e.clientX - r.left - G.cx[f]) / G.sc, dy = (e.clientY - r.top - G.cy) / G.sc;
+    kitSetPos(kitFlatDrag.key, (dx - kitFlatDrag.ox) * kitFlatDrag.sx, dy - kitFlatDrag.oy); kitFlatMaj();
+  };
+  cv.onpointerup = cv.onpointercancel = () => { if (kitFlatDrag) { kitFlatDrag = null; autosave(); } };
+  kitFlatDraw();
+}
+function kitFlatCard() {
+  const p = kitPos(kitSide, kitSel), lab = KIT_EL.find((q) => q[0] === kitSel)[1];
+  return `<div class="card" style="margin-top:12px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:baseline"><h3 style="margin:0">Placer les logos</h3><span class="mut small">Vue à plat de la tenue ${kitSide === 'dom' ? 'domicile' : 'extérieur'}. Glisse un élément pour le déplacer : la 3D suit.</span></div>
+    <canvas id="kitflat" class="kitflat" aria-label="Maillot à plat, face et dos"></canvas>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${KIT_EL.map((e) => `<button class="btn sm ghost kitchip ${e[0] === kitSel ? 'on' : ''}" data-k="${e[0]}" onclick="kitChoisir('${e[0]}')">${esc(e[1])}</button>`).join('')}</div>
+    <div class="row" style="gap:10px;margin-top:8px;flex-wrap:wrap;align-items:center"><span class="small"><b id="kitsel">${esc(lab)}</b> · taille</span><input id="kittaille" type="range" min="60" max="160" step="5" value="${Math.round(p.s * 100)}" oninput="kitTaille(this.value)" onchange="autosave()" style="flex:1;min-width:120px"><span id="kittaillev" class="small mut">${Math.round(p.s * 100)} %</span><button class="btn sm ghost" onclick="kitPosReset()">Remettre à leur place</button></div>
+    <div class="mut tiny" style="margin-top:6px">Placement gratuit, enregistré tout de suite. Les emplacements en pointillés sont libres : tu peux les vendre dans l'onglet « Sponsors de la tenue ».</div></div>`;
 }
 // ---------- La texture : le design, à plat ----------
 function kitGLTexture(k) {
@@ -8185,7 +8292,6 @@ function kitGLTexture(k) {
     }
     x.restore();
   }
-  kitGLTexture2(k, sp, equip, pl, num);
   const g = KGL.gl; g.bindTexture(g.TEXTURE_2D, KGL.tex);
   g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
   g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c);
@@ -8197,7 +8303,7 @@ function kitGLDraw() {
   const dpr = window.devicePixelRatio || 1, Wd = cv.clientWidth || 340, H = Math.round(Math.min(470, Wd * 1.25));
   if (cv.width !== Math.round(Wd * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
   const k = kitDraftInit()[kitSide];
-  kitGLTexture(k);
+  kitGLTexture(k); kitGLTexture2(k);
   g.viewport(0, 0, cv.width, cv.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
   g.enable(g.DEPTH_TEST); g.disable(g.CULL_FACE); g.useProgram(K.pr);
   // rotation (glisser pour tourner) et légère plongée
@@ -8219,7 +8325,7 @@ function kitGLDraw() {
   const isz = K.big ? 4 : 2, itp = K.big ? g.UNSIGNED_INT : g.UNSIGNED_SHORT;
   g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, K.bI);
   if (!K.vrai) { g.uniform3f(U('uK'), 1, 1, 1); g.uniform3f(U('uO'), 0, 0, 0); g.drawElements(g.TRIANGLES, K.n, itp, 0); return true; }
-  g.uniform3f(U('uK'), 0.62, 1, 0.75); g.uniform3f(U('uO'), 0, 0.02, 0);
+  g.uniform3f(U('uK'), 0.7, 1.04, 1.75); g.uniform3f(U('uO'), 0, 0.06, 0); // short plus large et plus épais, à la mesure du maillot
   g.drawElements(g.TRIANGLES, K.n - K.nShirt, itp, K.nShirt * isz);
   // le vrai modèle : corps (design projeté), coutures (assombries), finitions (couleur d'accent)
   g.disableVertexAttribArray(lT); g.vertexAttrib2f(lT, 0, 0);
