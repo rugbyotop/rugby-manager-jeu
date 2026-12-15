@@ -492,6 +492,11 @@ body.aopen #apanel { display: flex; }
 .besoin:hover { border-color: #64d2ff; }
 .besoinsall { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 16px; margin-top: 6px; }
 
+.kidsk { margin-top: 8px; display: grid; gap: 3px; }
+.kidskl.on { background: rgba(47,124,246,0.10); border-radius: 10px; }
+.kidcol { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15); }
+.kidcol.on { border-color: var(--accent, #2f7cf6); box-shadow: 0 0 0 2px rgba(47,124,246,0.35); }
+
 </style>
 <style>
 /* ============================================================
@@ -675,6 +680,8 @@ body.aopen #apanel { display: flex; }
     padding-bottom: env(safe-area-inset-bottom); }
   body.aopen #abtn { display: none; }
 }
+
+@media (max-width: 700px) { .kidskl > div[style*="width:120px"] { width: 64px !important; } .kidskl .mut.tiny { font-size: 11px; } }
 
 </style>
 </head>
@@ -4764,6 +4771,199 @@ window.PHOTOS = {};
 
 </script>
 <script>
+// Enfants, version poussée : apparence choisie, qualités qui se travaillent semaine après semaine,
+// programme de progression (deux qualités prioritaires + style d'éducation), stages spécialisés,
+// envie de jouer, et tout ce bagage qui devient de vrais attributs le jour où il entre au centre de formation.
+(function () {
+  'use strict';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const jr = (W, t) => { const V = W.my.vie; V.journal.unshift([W.date, t]); if (V.journal.length > 80) V.journal.length = 80; };
+
+  // [clé, libellé, attributs travaillés, trait gagné au niveau 8]
+  RM.KID_SKILLS = [
+    ['vitesse', 'Vitesse et appuis', ['vit', 'acc', 'agi'], 'rapide'],
+    ['puissance', 'Puissance au contact', ['puis', 'force', 'perc'], 'puissant'],
+    ['crochet', 'Un contre un, crochet', ['croch', 'agi', 'raff'], 'crochet'],
+    ['offload', 'Jeu après contact', ['offl', 'prot', 'equi'], 'offload'],
+    ['passe', 'Passe et vision', ['passe', 'lpasse', 'vision'], 'passeur'],
+    ['pied', 'Jeu au pied', ['plong', 'ptac', 'pprec'], 'jeu_au_pied'],
+    ['buteur', 'Buteur et drop', ['buteur', 'drop', 'sang'], 'buteur'],
+    ['plaquage', 'Plaquage', ['plaq', 'pdom', 'courage'], 'plaqueur'],
+    ['sol', 'Jeu au sol, grattage', ['gratt', 'nett', 'sortie'], 'gratteur'],
+    ['mental', 'Mental et leadership', ['comm', 'determ', 'decis'], 'leader']
+  ];
+  RM.KID_SKILL = Object.fromEntries(RM.KID_SKILLS.map((s) => [s[0], s]));
+  // qualités naturelles selon le poste rêvé (point de départ et conseil)
+  RM.KID_POSTE_SK = { DO: ['pied', 'passe'], DM: ['passe', 'vitesse'], CE: ['crochet', 'plaquage'], AI: ['vitesse', 'crochet'], AR: ['pied', 'vitesse'], '3L': ['plaquage', 'sol'], '3C': ['puissance', 'offload'], TA: ['puissance', 'sol'], '2L': ['puissance', 'plaquage'], PG: ['puissance', 'plaquage'], PD: ['puissance', 'plaquage'] };
+  // style d'éducation : vitesse de progression, effet sur le lien et sur l'envie de jouer (par semaine)
+  RM.KID_EDUC = {
+    exigeant: ['Exigeant', 'Objectifs, vidéo, rigueur. Il progresse vite mais la pression pèse.', 1.35, -0.25, -0.5],
+    equilibre: ['Équilibré', 'Du travail, du plaisir, des repères.', 1, 0.05, 0.1],
+    plaisir: ['Le plaisir d\'abord', 'Il joue pour s\'amuser. Il progresse moins vite mais il adore ça.', 0.75, 0.25, 0.5]
+  };
+  // stages spécialisés : [clé, libellé, coût k€, âge min, âge max, { qualité: gain }, texte]
+  RM.KID_STAGES = [
+    ['athle', 'Club d\'athlétisme', 2, 7, 17, { vitesse: 1.2 }, 'Sprint, départs, appuis : la base de la vitesse.'],
+    ['lutte', 'Lutte et judo', 2, 7, 16, { sol: 1, plaquage: 0.8 }, 'Apprendre à tomber, à se relever, à gagner les duels au sol.'],
+    ['buteur', 'Coach de buteur', 5, 10, 21, { buteur: 1.5, pied: 0.8 }, 'Une routine de buteur, des centaines de coups de pied.'],
+    ['nutri', 'Nutritionniste', 4, 13, 21, { puissance: 0.8 }, 'Manger pour grandir et prendre du muscle au bon rythme.'],
+    ['video', 'Analyse vidéo avec toi', 1, 12, 21, { mental: 0.6, passe: 0.5 }, 'Le soir, vous regardez ses matchs ensemble, image par image.'],
+    ['camp', 'Camp de skills (offload, crochet)', 4, 10, 18, { crochet: 0.9, offload: 0.9 }, 'Une semaine de jeu en mouvement avec des sevens.']
+  ];
+  // ce que rapportent les formations déjà existantes (vie2.js) aux qualités
+  const INV_SK = { stage: { _focus: 0.5 }, academie: { _focus: 0.8 }, coach: { _focus: 1.2 }, prepa: { vitesse: 0.8, puissance: 0.8 }, nz: { offload: 0.8, passe: 0.8, crochet: 0.6 }, mental: { mental: 1.5 } };
+
+  // ---------- apparence ----------
+  RM.KID_CHEVEUX = [['short', 'Courts'], ['buzz', 'Très courts'], ['side', 'Mèche'], ['curly', 'Bouclés'], ['afro', 'Afro'], ['bun', 'Chignon'], ['bald', 'Rasés']];
+  RM.KID_GABARIT = [['fin', 'Fin'], ['normal', 'Normal'], ['costaud', 'Costaud']];
+  RM.KID_TAILLE = [['petit', 'Plutôt petit'], ['moyen', 'Moyen'], ['grand', 'Grand']];
+  const AVANT = ['PG', 'PD', 'TA', '2L', '3L', '3C'];
+  RM.kidInit = (W, k) => {
+    if (k.look && (k.look.peau == null || !k.look.cheveux || k.look.couleur == null)) k.look = null;
+    if (!k.look) {
+      const h = (k.id * 2654435761) >>> 0;
+      k.look = { peau: [0, 1, 1, 2, 2, 3][h % 6], cheveux: ['short', 'short', 'side', 'curly', 'buzz'][(h >>> 4) % 5], couleur: [1, 2, 3, 4, 2, 5][(h >>> 8) % 6], gabarit: AVANT.includes(k.poste) ? 'costaud' : 'normal', taille: k.poste === '2L' ? 'grand' : k.poste === 'DM' ? 'petit' : 'moyen' };
+    }
+    if (!k.sk) {
+      k.sk = Object.fromEntries(RM.KID_SKILLS.map(([s]) => [s, 0]));
+      // ce qu'il a déjà appris, selon son âge, son talent et son poste rêvé
+      if (k.etape !== 'autre') { const base = clamp((k.age - 6) * 0.35, 0, 3) * (0.6 + k.talent / 160); for (const s of Object.keys(k.sk)) k.sk[s] = RM.r1 ? RM.r1(base * 0.6) : Math.round(base * 6) / 10; for (const s of RM.KID_POSTE_SK[k.poste] || []) k.sk[s] = Math.round(base * 13) / 10; }
+    }
+    if (!k.focus) k.focus = (RM.KID_POSTE_SK[k.poste] || ['vitesse', 'passe']).slice();
+    if (!k.educ) k.educ = 'equilibre';
+    if (k.envie == null) k.envie = 70;
+    return k;
+  };
+  RM.kidAll = (W) => { const V = W.my.vie; if (V) V.enfants.forEach((k) => RM.kidInit(W, k)); };
+  // le « joueur » qu'on dessine pour un enfant (portrait et 3D)
+  RM.kidFigure = (W, k) => ({ id: 900000 + k.id, nom: k.prenom, age: Math.max(4, k.age), nat: 'France', poste: k.poste, look: k.look, poids: k.look && k.look.gabarit === 'costaud' ? 104 : k.look && k.look.gabarit === 'fin' ? 84 : 94, club: W.my.club });
+
+  RM.kidSetLook = (W, id, key, v) => {
+    const k = W.my.vie.enfants.find((x) => x.id === id); if (!k) return; RM.kidInit(W, k);
+    if (key === 'peau' || key === 'couleur') v = +v;
+    k.look[key] = v;
+    const p = RM.kidPlayer(W, k); if (p) p.look = Object.assign({}, k.look);
+  };
+  RM.kidSetFocus = (W, id, s) => {
+    const k = W.my.vie.enfants.find((x) => x.id === id); if (!k || !RM.KID_SKILL[s]) return 'Qualité inconnue.'; RM.kidInit(W, k);
+    const max = RM.kidFocusMax(W, k);
+    if (k.focus.includes(s)) { if (k.focus.length > 1) k.focus = k.focus.filter((x) => x !== s); return ''; }
+    k.focus.push(s); while (k.focus.length > max) k.focus.shift();
+    return '';
+  };
+  // un coach individuel cette saison permet une troisième qualité prioritaire
+  RM.kidFocusMax = (W, k) => (((W.my.vie.inv || {})[k.id] || {})[W.season.year] || []).includes('coach') ? 3 : 2;
+  RM.kidSetEduc = (W, id, e) => { const k = W.my.vie.enfants.find((x) => x.id === id); if (k && RM.KID_EDUC[e]) { RM.kidInit(W, k); k.educ = e; } };
+
+  // gagner des niveaux dans une qualité ; au centre de formation, ça passe directement dans ses attributs
+  function gain(W, k, s, g) {
+    if (!g) return;
+    const before = k.sk[s] || 0; k.sk[s] = Math.round(clamp(before + g, 0, 10) * 100) / 100;
+    const p = RM.kidPlayer(W, k), d = k.sk[s] - before;
+    if (p && p.a && d > 0) for (const a of RM.KID_SKILL[s][2]) if (p.a[a] != null) p.a[a] = Math.round(clamp(p.a[a] + d * 0.45, 1, 20) * 10) / 10;
+    if (before < 8 && k.sk[s] >= 8) {
+      const tr = RM.KID_SKILL[s][3];
+      jr(W, `${k.prenom} devient vraiment fort : ${RM.KID_SKILL[s][1].toLowerCase()} (niveau 8). Les éducateurs en parlent.`);
+      if (p && !(p.traits || []).includes(tr)) p.traits = (p.traits || []).concat(tr);
+    }
+  }
+  RM.kidGain = gain;
+
+  // stages spécialisés : une fois par saison chacun, payés sur le compte personnel
+  RM.kidStageOptions = (W, k) => {
+    RM.kidInit(W, k);
+    const p = RM.kidPlayer(W, k), age = p ? p.age : k.age, an = W.season.year, fait = ((W.my.vie.inv || {})[k.id] || {})[an] || [];
+    return RM.KID_STAGES.map(([key, lib, cout, a0, a1, eff, txt]) => ({ key, lib, cout, eff, txt,
+      raison: age < a0 ? `à partir de ${a0} ans` : age > a1 ? 'trop âgé' : fait.includes('st_' + key) ? 'déjà fait cette saison' : k.etape === 'autre' ? 'il ne joue pas encore au rugby' : (p && !p.jeune) ? 'il est déjà pro' : '' }));
+  };
+  RM.kidStage = (W, id, key) => {
+    const V = W.my.vie, mg = W.my.manager, k = V.enfants.find((x) => x.id === id); if (!k) return 'Enfant introuvable.';
+    if (RM.vie2Init) RM.vie2Init(W);
+    const o = RM.kidStageOptions(W, k).find((x) => x.key === key); if (!o) return 'Stage inconnu.';
+    if (o.raison) return `Pas possible : ${o.raison}.`;
+    if ((mg.argent || 0) < o.cout) return `Il te faut ${RM.fk(o.cout)} sur ton compte personnel.`;
+    RM.depensePerso ? RM.depensePerso(W, o.cout) : (mg.argent -= o.cout);
+    const an = W.season.year; V.inv[k.id] = V.inv[k.id] || {}; (V.inv[k.id][an] = V.inv[k.id][an] || []).push('st_' + key);
+    const p = RM.kidPlayer(W, k), age = p ? p.age : k.age, rend = age <= 15 ? 1 : age <= 18 ? 0.8 : 0.55;
+    for (const [s, g] of Object.entries(o.eff)) gain(W, k, s, g * rend);
+    if (key === 'nutri' && !p) k.look.gabarit = k.look.gabarit === 'fin' ? 'normal' : 'costaud';
+    k.envie = clamp(k.envie + 3, 0, 100); k.lien = clamp(k.lien + 2, 0, 100);
+    const t = `${k.prenom} : ${o.lib.toLowerCase()} (${RM.fk(o.cout)}). ${Object.keys(o.eff).map((s) => RM.KID_SKILL[s][1]).join(', ')} en progrès.`;
+    jr(W, t); return t;
+  };
+
+  // ---------- branchements sur ce qui existe ----------
+  // les formations de vie2.js font aussi progresser les qualités
+  const inv0 = RM.investir;
+  RM.investir = (W, kid, key) => {
+    const k = W.my.vie.enfants.find((x) => x.id === kid), before = k ? JSON.stringify(((W.my.vie.inv || {})[k.id] || {})[W.season.year] || []) : '';
+    const t = inv0(W, kid, key);
+    if (k && JSON.stringify(((W.my.vie.inv || {})[k.id] || {})[W.season.year] || []) !== before) {
+      RM.kidInit(W, k); const p = RM.kidPlayer(W, k), age = p ? p.age : k.age, rend = age <= 15 ? 1 : age <= 18 ? 0.8 : 0.55;
+      for (const [s, g] of Object.entries(INV_SK[key] || {})) { if (s === '_focus') k.focus.forEach((f) => gain(W, k, f, g * rend)); else gain(W, k, s, g * rend); }
+      k.envie = clamp(k.envie + 2, 0, 100);
+    }
+    return t;
+  };
+  // les passes au jardin travaillent sa première qualité prioritaire
+  const act0 = RM.kidAct;
+  RM.kidAct = (W, kid, a) => {
+    const k = W.my.vie.enfants.find((x) => x.id === kid), n0 = W.my.vie.actions;
+    const t = act0(W, kid, a);
+    if (k && W.my.vie.actions > n0) {
+      RM.kidInit(W, k);
+      if (a === 'jardin' && !k.yid && k.focus[0]) gain(W, k, k.focus[0], 0.25);
+      if (a === 'match') k.envie = clamp(k.envie + 4, 0, 100);
+      if (a === 'parler') k.envie = clamp(k.envie + 3, 0, 100);
+    }
+    if (k && a === 'centre' && k.yid) RM.kidToPlayer(W, k);
+    if (k && a === 'rugby') RM.kidInit(W, k);
+    return t;
+  };
+  // entrée au centre : son bagage devient ses attributs, son apparence le suit
+  RM.kidToPlayer = (W, k) => {
+    const p = W.players[k.yid]; if (!p || p.kidDone) return;
+    RM.kidInit(W, k);
+    for (const [s, L] of Object.entries(k.sk)) {
+      const sk = RM.KID_SKILL[s]; if (!sk) continue;
+      for (const a of sk[2]) if (p.a[a] != null) p.a[a] = Math.round(clamp(p.a[a] + (L - 2) * 0.35, 1, 20) * 10) / 10;
+      if (L >= 8 && !(p.traits || []).includes(sk[3])) p.traits = (p.traits || []).concat(sk[3]);
+    }
+    const tb = { petit: -6, moyen: 0, grand: 7 }[k.look.taille] || 0, pb = { fin: -7, normal: 0, costaud: 8 }[k.look.gabarit] || 0;
+    p.taille = Math.round(p.taille + tb); p.poids = Math.round(p.poids + pb); if (p.a) { p.a.taille = p.taille; p.a.poids = p.poids; }
+    p.look = Object.assign({}, k.look); p.kidDone = true;
+    p.pa = clamp(Math.max(p.pa, Math.round(RM.ovr(p) + 8 + k.talent / 12)), 30, 96);
+  };
+  // chaque semaine : les qualités prioritaires progressent selon le talent, l'âge et le style d'éducation ; l'envie bouge
+  const week0 = RM.vieWeekly;
+  RM.vieWeekly = (W) => {
+    week0(W);
+    const V = W.my.vie; if (!V) return;
+    for (const k of V.enfants) {
+      RM.kidInit(W, k);
+      if (k.etape === 'autre' || k.etape === 'ailleurs' || k.age < 6) continue;
+      const E = RM.KID_EDUC[k.educ] || RM.KID_EDUC.equilibre, p = RM.kidPlayer(W, k);
+      if (p && !p.jeune) continue; // pro : il progresse comme les autres joueurs
+      const age = p ? p.age : k.age, rythme = (age <= 12 ? 0.9 : age <= 16 ? 1.1 : 0.8) * (0.55 + k.talent / 110) * E[2] * (0.55 + k.envie / 110);
+      for (const s of k.focus) gain(W, k, s, 0.024 * rythme);
+      for (const s of Object.keys(k.sk)) if (!k.focus.includes(s)) gain(W, k, s, 0.006 * rythme);
+      k.lien = clamp(k.lien + E[3], 0, 100);
+      k.envie = clamp(k.envie + E[4] + (k.lien - 50) / 400 + (W.my.manager.famille - 50) / 500, 0, 100);
+      if (k.envie < 22 && !k.alerteEnvie) {
+        k.alerteEnvie = true;
+        RM.mail(W, 'Vie privée', k.prenom, 'J\'en ai marre du rugby', `${k.prenom} : « Tout le monde attend que je sois le meilleur. J'ai plus envie. » Passe du temps avec lui, ou change de style d'éducation, sinon il risque d'arrêter.`, [], { k: 'envie' });
+      }
+      if (k.envie >= 40) k.alerteEnvie = false;
+      if (k.envie < 8 && !p && RM.chance(0.08)) { k.etape = 'autre'; k.sport = 'Il a arrêté le rugby'; k.envie = 45; jr(W, `${k.prenom} arrête le rugby. Il avait perdu le plaisir de jouer.`); }
+    }
+  };
+  // les nouveaux enfants (naissances) reçoivent leur apparence dès leur arrivée
+  const nk0 = RM.newKid;
+  RM.newKid = (W, age, genre) => RM.kidInit(W, nk0(W, age, genre));
+})();
+
+</script>
+<script>
 // La marque du club : le maillot (motif, couleurs, présentation d'une nouvelle tenue), les emplacements
 // de sponsors sur la tenue, la boutique (gammes de produits, prix, édition collector) et les avis.
 // Montants en k€ ; ce sont des réglages du jeu, pas des chiffres réels vérifiés.
@@ -5805,18 +6005,19 @@ function avatar(p, size, opt) {
   const r = seeded(p.id * 7919 + (p.nom || '').length * 31);
   const g = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const b = { 'Fidji': 4.3, 'Tonga': 4.3, 'Samoa': 4, 'Afrique du Sud': 2.4, 'Nouvelle-Zélande': 2.6, 'Australie': 1.7, 'Argentine': 1.5, 'Géorgie': 1, 'France': 1.6, 'Angleterre': 1.2, 'Irlande': 0.6, 'Écosse': 0.6, 'Italie': 1.4, 'Japon': 1.6 }[p.nat];
-  const skinIdx = clamp(Math.round((b === undefined ? 2 : b) + g() * (p.nat === 'France' ? 1.7 : 0.9)), 0, 6);
+  const L0 = p.look; // apparence choisie (enfants du coach)
+  const skinIdx = L0 ? clamp(+L0.peau, 0, 6) : clamp(Math.round((b === undefined ? 2 : b) + g() * (p.nat === 'France' ? 1.7 : 0.9)), 0, 6);
   const skin = SKINS[skinIdx], skinD = shade(skin, -18), dark = skinIdx >= 4;
-  const hairC = p.age > 33 && r() < 0.5 ? '#8d8d8d' : HAIRC[clamp(Math.floor(dark ? r() * 2 : r() * HAIRC.length), 0, HAIRC.length - 1)];
+  const hairC = L0 ? HAIRC[clamp(+L0.couleur, 0, HAIRC.length - 1)] : p.age > 33 && r() < 0.5 ? '#8d8d8d' : HAIRC[clamp(Math.floor(dark ? r() * 2 : r() * HAIRC.length), 0, HAIRC.length - 1)];
   const styles = dark ? ['buzz', 'buzz', 'curly', 'afro', 'bald', 'short', 'bun'] : ['short', 'short', 'buzz', 'side', 'bun', 'bald', 'curly'];
   const kid = p.age < 17;
-  const hs = styles[Math.floor(r() * styles.length)], beard = !kid && r() < (dark ? 0.45 : 0.4);
+  const hs = L0 ? L0.cheveux : styles[Math.floor(r() * styles.length)], beard = !kid && r() < (dark ? 0.45 : 0.4);
   const poids = p.poids || 95;
   const w = clamp(30 + (poids - 95) / 3.2, 24, 42), nw = clamp(14 + (poids - 90) / 5, 12, 23), hw = clamp(14.5 + (poids - 95) / 16, 13.5, 17.5);
   const cy = 44, c = p.club ? RM.club(W, p.club) : null;
   const jersey = opt.jersey || (c ? c.col : '#3a3f49'), jersey2 = opt.jersey2 || (c ? c.col2 : '#ffffff');
   const id = 'av' + (++UID);
-  const cap = !kid && RM.AVANTS.includes(p.poste) && r() < 0.22;
+  const cap = !L0 && !kid && RM.AVANTS.includes(p.poste) && r() < 0.22;
   const L = 50 - hw, Rr = 50 + hw;
   let hair = '';
   if (!cap) {
@@ -7025,22 +7226,25 @@ S.vie = () => {
   const V = W.my.vie, mg = W.my.manager, eff = RM.coachMental(W);
   const etape = Object.fromEntries(RM.ETAPES);
   const kid = (k) => {
+    RM.kidInit(W, k);
     const st = RM.kidStars(k), p = RM.kidPlayer(W, k);
     const btn = (a, l, dis) => `<button class="btn sm" ${dis ? 'disabled' : ''} onclick="kidAct(${k.id},'${a}')">${l}</button>`;
     const acts = [];
     if (k.age >= 3) acts.push(btn('jardin', 'Passes au jardin'));
     if (k.etape !== 'autre' && !p) acts.push(btn('match', 'Aller voir son match'));
     acts.push(btn('parler', 'Discuter'));
-    if (k.age >= 8 && (!p || p.jeune)) acts.push(`<button class="btn sm" onclick="investModal(${k.id})">${ic('star', 13)} Investir dans sa formation</button>`);
+    if (k.age >= 6 && k.etape !== 'autre' && (!p || p.jeune)) acts.push(`<button class="btn pri sm" onclick="kidProg(${k.id})">${ic('star', 13)} Son programme</button>`);
+    if (k.age >= 3 && !p) acts.push(`<button class="btn sm" onclick="kidLook(${k.id})">Apparence</button>`);
     if (k.etape === 'autre' && k.age >= 6) acts.push(btn('rugby', 'L\'inscrire au rugby'));
     if (!p && k.age >= 15 && k.etape !== 'autre') acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'centre')">Centre de formation</button>`);
     if (p && p.jeune && p.age >= 18) acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'pro')">Contrat pro</button>`);
     if (p) acts.push(`<button class="btn sm" onclick="fiche(${p.id})">Sa fiche joueur</button>`);
     const path = ['autre', 'ecole', 'pole', 'centre', 'espoirs', 'pro'], idx = path.indexOf(k.etape);
-    return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : `<span class="kidav">${k.age < 4 ? '👶' : k.genre === 'f' ? '👧' : '👦'}</span>`}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') + ((k.postes2 || []).length ? ' (aussi ' + esc(k.postes2.map((q) => (RM.POSTES[q] || q).toLowerCase()).join(', ')) + ')' : '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
+    return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : k.age < 4 ? '<span class="kidav">👶</span>' : avatar(RM.kidFigure(W, k), 54, { noPhoto: true })}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') + ((k.postes2 || []).length ? ' (aussi ' + esc(k.postes2.map((q) => (RM.POSTES[q] || q).toLowerCase()).join(', ')) + ')' : '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
       <div style="text-align:right">${k.age >= 6 ? `${stars(st.cur, st.hi, 13)}<div class="mut tiny">${st.sur ? 'Potentiel ' + st.lo + ' à ' + st.hi + ' ★' : 'Potentiel encore flou'}</div>` : '<div class="mut tiny">Trop jeune pour juger</div>'}</div></div>
       ${k.age >= 6 ? `<div class="kidpath">${path.map((e, i) => `<span class="${i < idx ? 'past' : i === idx ? 'now' : ''}">${esc(etape[e])}</span>`).join('')}</div>` : ''}${k.etape === 'ailleurs' ? '<div class="mut small" style="margin-top:6px">Il a quitté le club et poursuit sa carrière ailleurs.</div>' : ''}
-      <div class="row small" style="margin:8px 0 4px"><span class="mut" style="width:120px">Lien avec toi</span><div style="flex:1">${bar(k.lien, 100, k.lien >= 60 ? 'var(--green)' : k.lien >= 35 ? 'var(--yellow)' : 'var(--red)')}</div></div>
+      ${kidSkillsMini(k)}
+      <div class="row small" style="margin:6px 0 4px"><span class="mut" style="width:150px">Lien avec toi</span><div style="flex:1">${bar(k.lien, 100, k.lien >= 60 ? 'var(--green)' : k.lien >= 35 ? 'var(--yellow)' : 'var(--red)')}</div></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${acts.join('')}</div></div>`;
   };
   return `<h2>Vie privée</h2><div class="sub">Le coach est aussi un parent. Ton stress, ton énergie et ta vie de famille pèsent sur ton équipe le jour du match.</div>
@@ -7147,6 +7351,54 @@ function mondeMission(type) {
   if (type === 'detection' && W.my.cash < RM.PAYS[mapSel][3]) return toast('Trésorerie insuffisante pour la tournée.', 'ko');
   toast(esc(RM.startMission(W, s.id, type, mapSel))); render();
 }
+
+// ---------- Enfants : qualités, programme, apparence ----------
+function kidSkillsMini(k) {
+  if (k.etape === 'autre' || k.age < 6 || !k.sk) return '';
+  const top = Object.entries(k.sk).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const E = RM.KID_EDUC[k.educ] || RM.KID_EDUC.equilibre;
+  return `<div class="kidsk">${top.map(([s, v]) => `<div class="row small"><span style="width:150px">${k.focus.includes(s) ? '🎯 ' : ''}${esc(RM.KID_SKILL[s][1])}</span><div style="flex:1">${bar(v, 10, v >= 8 ? 'var(--gold)' : 'var(--blue)')}</div><b style="width:34px;text-align:right">${v.toFixed(1)}</b></div>`).join('')}
+    <div class="row small" style="margin-top:2px"><span class="mut" style="width:150px">Envie de jouer</span><div style="flex:1">${bar(k.envie, 100, k.envie >= 55 ? 'var(--green)' : k.envie >= 30 ? 'var(--yellow)' : 'var(--red)')}</div><span class="mut tiny" style="width:34px;text-align:right">${esc(E[0].split(' ')[0])}</span></div></div>`;
+}
+function kidProg(id) {
+  const k = W.my.vie.enfants.find((x) => x.id === id); if (!k) return; RM.kidInit(W, k);
+  const p = RM.kidPlayer(W, k), max = RM.kidFocusMax(W, k), arg = W.my.manager.argent;
+  const lignes = RM.KID_SKILLS.map(([s, lib, attrs, tr]) => {
+    const v = k.sk[s] || 0, on = k.focus.includes(s);
+    return `<div class="li kidskl ${on ? 'on' : ''}" onclick="kidFocus(${id},'${s}')" style="cursor:pointer"><span style="width:22px">${on ? '🎯' : ''}</span><div style="flex:1"><b>${esc(lib)}</b><div class="mut tiny">${attrs.map((a) => esc(RM.ATTR_LIB[a] || a)).join(' · ')}${v >= 8 ? ` · <span style="color:var(--gold)">${esc(RM.TRAIT_TXT[tr] || tr)}</span>` : ` · niveau 8 : ${esc(RM.TRAIT_TXT[tr] || tr)}`}</div></div><div style="width:120px">${bar(v, 10, v >= 8 ? 'var(--gold)' : on ? 'var(--blue)' : 'var(--mut, #888)')}</div><b style="width:40px;text-align:right">${v.toFixed(1)}</b></div>`;
+  }).join('');
+  const conseil = (RM.KID_POSTE_SK[k.poste] || []).map((s) => RM.KID_SKILL[s][1].toLowerCase()).join(' et ');
+  const stages = RM.kidStageOptions(W, k).map((o) => `<div class="li"><div style="flex:1"><b>${esc(o.lib)}</b><div class="mut tiny">${esc(o.txt)} · ${Object.entries(o.eff).map(([s, g]) => esc(RM.KID_SKILL[s][1]) + ' +' + g).join(', ')}${o.raison ? ` · <span style="color:var(--orange)">${esc(o.raison)}</span>` : ''}</div></div><span class="mut small" style="width:60px;text-align:right">${fk(o.cout)}</span><button class="btn sm" ${o.raison || arg < o.cout ? 'disabled' : ''} onclick="kidStage(${id},'${o.key}')">Payer</button></div>`).join('');
+  modal(`<h2>Le programme de ${esc(k.prenom)}</h2>
+    <div class="mut small">${p ? 'Il est au centre de formation : chaque progrès passe directement dans ses attributs.' : `Tout ce qu'il travaille aujourd'hui deviendra ses qualités de joueur le jour où il entrera au centre de formation.`} Pour un ${esc((RM.POSTES[k.poste] || k.poste).toLowerCase())}, les éducateurs conseillent ${esc(conseil)}.</div>
+    <h3 style="margin-top:12px">Ses qualités <span class="r mut small">Touche une qualité pour en faire une priorité (${k.focus.length} / ${max})</span></h3>
+    <div>${lignes}</div>
+    <div class="mut tiny" style="margin-top:4px">Les qualités prioritaires progressent chaque semaine, selon son talent, son âge, son envie et ton style. Au niveau 8, il gagne la qualité spéciale. ${max < 3 ? 'Un coach individuel cette saison permet une troisième priorité.' : ''}</div>
+    <h3 style="margin-top:12px">Ton style d'éducation</h3>
+    <div class="seg">${Object.entries(RM.KID_EDUC).map(([e, v]) => `<button class="${k.educ === e ? 'on' : ''}" onclick="kidEduc(${id},'${e}')">${esc(v[0])}</button>`).join('')}</div>
+    <div class="mut small" style="margin-top:6px">${esc(RM.KID_EDUC[k.educ][1])} Envie de jouer : <b>${Math.round(k.envie)} / 100</b>.</div>
+    <h3 style="margin-top:12px">Stages spécialisés <span class="r mut small">Ton compte : ${fk(arg)}</span></h3>
+    <div>${stages}</div>
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn" onclick="investModal(${id})">${ic('star', 13)} Formations générales</button><span style="flex:1"></span><button class="btn" onclick="closeModal();render()">Fermer</button></div>`, true);
+}
+function kidFocus(id, s) { RM.kidSetFocus(W, id, s); kidProg(id); }
+function kidEduc(id, e) { RM.kidSetEduc(W, id, e); kidProg(id); }
+function kidStage(id, key) { toast(esc(RM.kidStage(W, id, key))); kidProg(id); }
+function kidLook(id) {
+  const k = W.my.vie.enfants.find((x) => x.id === id); if (!k) return; RM.kidInit(W, k);
+  const L = k.look, row = (lib, html) => `<div class="row" style="gap:10px;margin-top:10px;align-items:flex-start"><span class="mut small" style="width:90px;padding-top:6px">${lib}</span><div class="row" style="gap:6px;flex-wrap:wrap;flex:1">${html}</div></div>`;
+  const chip = (key, v, lab, on) => `<button class="btn sm ghost kitchip ${on ? 'on' : ''}" onclick="kidLookSet(${id},'${key}','${v}')">${lab}</button>`;
+  const dot = (key, i, col) => `<button class="kidcol ${+L[key] === i ? 'on' : ''}" style="background:${col}" onclick="kidLookSet(${id},'${key}','${i}')" title=""></button>`;
+  modal(`<h2>À quoi ressemble ${esc(k.prenom)}</h2>
+    <div class="row" style="gap:16px;align-items:center;margin-top:6px">${avatar(RM.kidFigure(W, k), 96, { noPhoto: true })}<div class="mut small" style="flex:1">Son portrait le suit partout : sa fiche, l'effectif, et sur le terrain en 3D le jour où il joue. Sa taille et son gabarit pèsent sur son physique de joueur à son entrée au centre de formation.</div></div>
+    ${row('Peau', SKINS.map((c, i) => dot('peau', i, c)).join(''))}
+    ${row('Cheveux', RM.KID_CHEVEUX.map(([v, l]) => chip('cheveux', v, l, L.cheveux === v)).join(''))}
+    ${row('Couleur', HAIRC.map((c, i) => dot('couleur', i, c)).join(''))}
+    ${row('Gabarit', RM.KID_GABARIT.map(([v, l]) => chip('gabarit', v, l, L.gabarit === v)).join(''))}
+    ${row('Taille', RM.KID_TAILLE.map(([v, l]) => chip('taille', v, l, L.taille === v)).join(''))}
+    <div class="row" style="margin-top:14px"><span style="flex:1"></span><button class="btn pri" onclick="closeModal();render()">Terminé</button></div>`);
+}
+function kidLookSet(id, key, v) { RM.kidSetLook(W, id, key, v); kidLook(id); }
 
 </script>
 <script>
@@ -7364,6 +7616,7 @@ AFTER.stade = () => {
 'use strict';
 const SG = { cv: null, gl: null, ok: null, sig: '', nuit: false, zones: [''], zi: {}, box: {}, n: 0, shDirty: true };
 const SG_WIP = '#ff9f0a';
+let SGT = SG; // vue en cours de construction (stade de l'écran Stade, ou stade du match en direct)
 
 // ---------- petits outils ----------
 function sgRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -7384,7 +7637,7 @@ function sgOrtho(l, r, b, t, n, f) { return [2 / (r - l), 0, 0, 0, 0, 2 / (t - b
 function sgMulM(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
 
 // ---------- maillage : position, normale, couleur + lumière propre, texture (u, v, mode), zone cliquable ----------
-function sgZone(z) { if (!z) return 0; if (!(z in SG.zi)) { SG.zi[z] = SG.zones.length; SG.zones.push(z); } return SG.zi[z]; }
+function sgZone(z) { if (!z) return 0; if (!(z in SGT.zi)) { SGT.zi[z] = SGT.zones.length; SGT.zones.push(z); } return SGT.zi[z]; }
 function sgVert(M, p, n, c, e, t, z) { M.v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], e, t[0], t[1], t[2], z); return M.n++; }
 const SG_NOUV = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
 // un quadrilatère a-b-c-d ; ref : point intérieur, la normale est tournée vers l'extérieur
@@ -7395,7 +7648,7 @@ function sgQuad(M, a, b, c, d, col, o, ref, uvs) {
   const zi = sgZone(o.zone), e = o.emi || 0, cc = sgCol(n[2] < -0.5 && o.under ? o.under : col), T = uvs || SG_NOUV;
   const i0 = sgVert(M, a, n, cc, e, T[0], zi); sgVert(M, b, n, cc, e, T[1], zi); sgVert(M, c, n, cc, e, T[2], zi); sgVert(M, d, n, cc, e, T[3], zi);
   M.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
-  if (o.zone && !o.nobox) { const B = SG.box[o.zone] || (SG.box[o.zone] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); for (const p of [a, b, c, d]) for (let k = 0; k < 3; k++) { B[k] = Math.min(B[k], p[k]); B[k + 3] = Math.max(B[k + 3], p[k]); } }
+  if (o.zone && !o.nobox) { const B = SGT.box[o.zone] || (SGT.box[o.zone] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); for (const p of [a, b, c, d]) for (let k = 0; k < 3; k++) { B[k] = Math.min(B[k], p[k]); B[k + 3] = Math.max(B[k + 3], p[k]); } }
 }
 // un bloc à 8 coins (4 du bas puis 4 du haut, dans le même ordre) ; o.win : fenêtres sur les côtés ; o.top : couleur du dessus
 function sgHexa(M, P, col, o) {
@@ -7443,7 +7696,7 @@ function sgAtlas(ctx) {
   x.setLineDash([]);
   // rond central aux couleurs du club
   const [cx, cy] = P(0, 0); x.globalAlpha = 0.28; x.fillStyle = ctx.club; x.beginPath(); x.arc(cx, cy, 7 * 16, 0, Math.PI * 2); x.fill(); x.globalAlpha = 0.55;
-  x.fillStyle = '#ffffff'; x.font = '800 120px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ctx.court, cx, cy + 4); x.globalAlpha = 1;
+  x.fillStyle = '#ffffff'; x.font = '800 120px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(cx, cy); x.scale(1, -1); x.fillText(ctx.court, 0, 4); x.restore(); x.globalAlpha = 1; // texture lue à l'envers : on retourne le sigle pour qu'il se lise depuis la tribune
   // en-but : noms du club
   x.globalAlpha = 0.22; x.font = '800 90px -apple-system, system-ui, sans-serif'; x.fillStyle = '#ffffff';
   for (const s of [-1, 1]) { x.save(); x.translate(...P(s * 55, 0)); x.rotate(-s * Math.PI / 2); x.fillText(ctx.nom.toUpperCase().slice(0, 22), 0, 0); x.restore(); }
@@ -7472,9 +7725,21 @@ function sgAtlas(ctx) {
 function sgLum(h) { const c = sgCol(h); return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
 function sgCssMix(h, lvl) { const c = sgMix(h, lvl >= 3 ? '#4fb35a' : '#8a8a4a', Math.abs(lvl - 3) * 0.12); return `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`; }
 
+
+// ---------- de quoi construire un stade ----------
+function sgSpecMine() { return { club: RM.myClub(W), stade: W.my.stade, infra: W.my.infra, fill: W.my.lastFill || 0.8, sponsors: (W.my.sponsors || []).map((s) => s.nom) }; }
+function sgSpecClub(c, fill) {
+  if (c.id === W.my.club) return Object.assign(sgSpecMine(), fill ? { fill } : {});
+  const cap = c.capacite || 12000, big = cap > 22000, mid = cap > 12000;
+  const T = (k, nom, part, et, toit) => ({ k, nom, places: Math.round(cap * part), etages: et, confort: big ? 4 : 3, toit });
+  return { club: c, fill: fill || 0.85, infra: { terrain: { lvl: big ? 4 : 3 } }, sponsors: [],
+    stade: { tribunes: [T('ouest', 'Tribune d\'honneur', 0.32, big ? 3 : 2, true), T('est', 'Tribune est', 0.3, mid ? 2 : 1, mid), T('nord', 'Virage nord', 0.19, big ? 2 : 1, big), T('sud', 'Virage sud', 0.19, big ? 2 : 1, big)],
+      loges: big ? 40 : 20, vip: big ? 1200 : 600, presse: 80, eclairage: big ? 4 : 3, ecran: mid ? 2 : 1, fanzone: big ? 2 : 0, travaux: [] } };
+}
+
 // ---------- une tribune, dans son repère : u le long du terrain, v en s'éloignant, z vers le haut ----------
 function sgStand(M, t, dir, half, base, C) {
-  const S = W.my.stade, work = S.travaux.find((w) => w.tribune === t.k);
+  const S = C.S, work = S.travaux.find((w) => w.tribune === t.k);
   const X = { ouest: (u, v, z) => [u, -v, z], est: (u, v, z) => [-u, v, z], nord: (u, v, z) => [-v, -u, z], sud: (u, v, z) => [v, u, z] }[dir];
   const B = (u0, v0, z0, u1, v1, z1, col, o) => sgHexa(M, [X(u0, v0, z0), X(u1, v0, z0), X(u1, v1, z0), X(u0, v1, z0), X(u0, v0, z1), X(u1, v0, z1), X(u1, v1, z1), X(u0, v1, z1)], col, o || { zone: t.k });
   const Z = { zone: t.k }, tiers = t.etages + (work && work.k === 'etage' ? 1 : 0), ends = [];
@@ -7564,13 +7829,14 @@ function sgTree(M, x, y, r, rnd) {
   const ring = [[x - w, y, mid + 1.2], [x, y - w, mid + 1.2], [x + w, y, mid + 1.2], [x, y + w, mid + 1.2]], low = [x, y, mid];
   for (let i = 0; i < 4; i++) { const a = ring[i], b = ring[(i + 1) % 4]; sgTri(M, a, b, top, c, {}, ref); sgTri(M, a, b, low, sgMix(c, '#000000', 0.2), {}, ref); }
 }
-function sgBuild() {
-  const S = W.my.stade, club = RM.myClub(W), clubCol = club.col || '#c8102e', col2 = club.col2 || '#ffffff', fill = W.my.lastFill || 0.8;
-  SG.zones = ['']; SG.zi = {}; SG.box = {};
+function sgBuild(sp, T) {
+  sp = sp || sgSpecMine(); T = T || SG; SGT = T;
+  const S = sp.stade, club = sp.club, clubCol = club.col || '#c8102e', col2 = club.col2 || '#ffffff', fill = sp.fill, INF = sp.infra;
+  T.zones = ['']; T.zi = {}; T.box = {};
   const M = { v: [], i: [], n: 0 }, rnd = sgRng(sgHash(club.nom + S.tribunes.map((t) => t.etages).join('')));
   const pal = [clubCol, clubCol, clubCol, clubCol, col2, col2, '#1d1f24', '#1d1f24', '#e9e9e9', '#2e5fa8', '#7a7f87', '#b8433a', '#d9b43c'];
   const C = {
-    club: clubCol,
+    S, club: clubCol,
     seat: (t, k, r, b, nb, work) => { if (work && work.k === 'sieges') return SG_WIP; const base = t.confort >= 4 ? clubCol : sgMix(clubCol, '#6b6f76', 0.35 - t.confort * 0.06); return t.k === 'ouest' && k === 0 && r >= 5 && r <= 11 && Math.abs(b - (nb - 1) / 2) < 1 ? '#22262c' : (t.confort >= 3 && (b + Math.floor(r / 5)) % 4 === 0 ? sgMix(base, col2, 0.35) : base); },
     crowd: (B, u0, u1, a, zr, t) => { let u = u0; const f = fill * (t.k === 'ouest' ? 1 : 0.97); while (u < u1 - 0.3) { const e = Math.min(u1, u + 0.6 + rnd() * 2.2); if (rnd() < f) B(u + 0.05, a + 0.2, zr + 0.22, e - 0.05, a + 0.56, zr + 0.95 + rnd() * 0.25, sgMix(pal[Math.floor(rnd() * pal.length)], '#000000', rnd() * 0.25), { zone: t.k }); u = e + 0.08; } },
   };
@@ -7583,7 +7849,7 @@ function sgBuild() {
   const carCols = ['#c9ccd1', '#1f2329', '#8b1e24', '#2b4c7e', '#e6e6e6', '#5b6068', '#9a7b2f'];
   for (let i = 0; i < 48; i++) { if (rnd() > 0.35 + fill * 0.6) continue; const x = -57.5 + (i % 24) * 5, y = i < 24 ? 120 : 140, c = carCols[Math.floor(rnd() * carCols.length)]; sgBox(M, x - 1.0, y - 2.2, 0, x + 1.0, y + 2.2, 0.8, c, {}); sgBox(M, x - 0.85, y - 1.1, 0.8, x + 0.85, y + 1.0, 1.4, sgMix(c, '#101418', 0.5), {}); }
   // terrain (texture), poteaux, panneaux publicitaires
-  const pel = W.my.infra.terrain || { lvl: 3 };
+  const pel = INF.terrain || { lvl: 3 };
   sgQuad(M, [-64, -37, 0.03], [64, -37, 0.03], [64, 37, 0.03], [-64, 37, 0.03], '#ffffff', { zone: 'in:terrain' }, [0, 0, -5], [[0, 0, 1], [1, 0, 1], [1, 1184 / 2048, 1], [0, 1184 / 2048, 1]]);
   for (const x of [-50, 50]) {
     for (const y of [-2.8, 2.8]) { sgBox(M, x - 0.13, y - 0.13, 0, x + 0.13, y + 0.13, 16, '#f6f6f6', {}); sgBox(M, x - 0.5, y - 0.5, 0, x + 0.5, y + 0.5, 2, clubCol, {}); }
@@ -7596,9 +7862,9 @@ function sgBuild() {
   for (const y of [-38.2, 38.2]) adb([-52, y, 0], [52, y, 0], 104);
   for (const x of [-62.8, 62.8]) adb([x, -30, 0], [x, 30, 0], 60);
   // les quatre tribunes
-  const T = Object.fromEntries(S.tribunes.map((t) => [t.k, t])), backs = {};
-  backs.ouest = sgStand(M, T.ouest, 'ouest', 56, 41.5, C); backs.est = sgStand(M, T.est, 'est', 56, 41.5, C);
-  backs.nord = sgStand(M, T.nord, 'nord', 35, 66.5, C); backs.sud = sgStand(M, T.sud, 'sud', 35, 66.5, C);
+  const TR = Object.fromEntries(S.tribunes.map((t) => [t.k, t])), backs = {};
+  backs.ouest = sgStand(M, TR.ouest, 'ouest', 56, 41.5, C); backs.est = sgStand(M, TR.est, 'est', 56, 41.5, C);
+  backs.nord = sgStand(M, TR.nord, 'nord', 35, 66.5, C); backs.sud = sgStand(M, TR.sud, 'sud', 35, 66.5, C);
   // projecteurs aux angles : mât et rampe de lampes tournée vers le terrain
   const eclW = S.travaux.some((w) => w.k === 'eclairage'), lv = S.eclairage || 1, mh = 26 + lv * 5;
   for (const [x, y] of [[-80, -60], [80, -60], [-80, 60], [80, 60]]) {
@@ -7634,7 +7900,7 @@ function sgBuild() {
   // installations du club
   const cranes = [];
   for (const [k, [x, y, kind]] of Object.entries(SG_INFRA)) {
-    const I = W.my.infra[k]; if (!I) continue;
+    const I = INF[k]; if (!I) continue;
     const z = 'in:' + k, wip = !!I.chantier, lv2 = I.lvl + (wip ? 1 : 0), Z = { zone: z };
     if (wip) cranes.push([[x + (x > 0 ? 18 : -18), y + 14, 0], [x, y, 0], z]);
     if (kind === 'terrains') {
@@ -7666,7 +7932,7 @@ function sgBuild() {
     if (side === 0) { x = -190 + tpos * 380; y = 160 + rnd() * 30; } else if (side === 1) { x = -190 + tpos * 380; y = -160 - rnd() * 30; } else if (side === 2) { x = 212 + rnd() * 40; y = -150 + tpos * 300; } else { x = -212 - rnd() * 40; y = -150 + tpos * 300; }
     sgTree(M, x, y, rnd(), rnd);
   }
-  SG.n = M.i.length;
+  T.n = M.i.length; SGT = SG;
   return M;
 }
 
@@ -7718,45 +7984,48 @@ vec4 pack(float d){ vec4 e = fract(d * vec4(1.0, 255.0, 65025.0, 16581375.0)); e
 void main(){ gl_FragColor = pack(clamp(vD, 0.0, 0.99999)); }`;
 const SG_FS_PK = `precision mediump float; varying float vD; varying float vZ; void main(){ gl_FragColor = vec4(floor(vZ + 0.5) / 255.0, 0.0, 0.0, 1.0); }`;
 
-function sgInit() {
-  const cv = document.createElement('canvas'); cv.id = 'stadegl';
-  cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;display:block;z-index:0;pointer-events:none';
+function sgSetup(T, cv) {
   const gl = cv.getContext('webgl', { antialias: true, alpha: false });
   if (!gl || !gl.getExtension('OES_element_index_uint')) return false;
   const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   const prog = (vs, fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
-  SG.pMain = prog(SG_VS, SG_FS); SG.pSh = prog(SG_VS2, SG_FS_SH); SG.pPk = prog(SG_VS2, SG_FS_PK);
-  SG.vb = gl.createBuffer(); SG.ib = gl.createBuffer(); SG.tex = gl.createTexture();
-  // carte d'ombres
-  SG.shN = 2048; SG.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SG.shTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SG.shN, SG.shN, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  T.pMain = prog(SG_VS, SG_FS); T.pSh = prog(SG_VS2, SG_FS_SH); T.pPk = prog(SG_VS2, SG_FS_PK);
+  T.vb = gl.createBuffer(); T.ib = gl.createBuffer(); T.tex = gl.createTexture();
+  T.shN = 2048; T.shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T.shTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, T.shN, T.shN, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  SG.shFb = gl.createFramebuffer(); const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, SG.shN, SG.shN);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, SG.shFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, SG.shTex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+  T.shFb = gl.createFramebuffer(); const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, T.shN, T.shN);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.shFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.shTex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('ombres indisponibles');
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); SG.ok = null; SG.gl = null; SG.cv = null; SG.sig = ''; });
-  SG.cv = cv; SG.gl = gl; return true;
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); T.ok = null; T.gl = null; T.cv = null; T.sig = ''; });
+  T.cv = cv; T.gl = gl; T.shDirty = true; return true;
 }
-function sgAttrs(p) {
-  const gl = SG.gl, st = 14 * 4; gl.bindBuffer(gl.ARRAY_BUFFER, SG.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SG.ib);
+function sgInit() {
+  const cv = document.createElement('canvas'); cv.id = 'stadegl';
+  cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;display:block;z-index:0;pointer-events:none';
+  return sgSetup(SG, cv);
+}
+function sgAttrs(p, T, vb, ib) {
+  T = T || SG; const gl = T.gl, st = 14 * 4; gl.bindBuffer(gl.ARRAY_BUFFER, vb || T.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib || T.ib);
   for (const [nm, sz, off] of [['aP', 3, 0], ['aN', 3, 3], ['aC', 4, 6], ['aT', 3, 10], ['aZ', 1, 13]]) { const l = gl.getAttribLocation(p, nm); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, st, off * 4); }
 }
-function sgUpload() {
-  const S = W.my.stade, club = RM.myClub(W), fill = W.my.lastFill || 0.8;
-  const sig = JSON.stringify([club.id, club.col, club.col2, S, W.my.infra, Math.round(fill * 20), (W.my.sponsors || []).map((s) => s.nom)]);
-  if (sig === SG.sig) return;
-  const gl = SG.gl, M = sgBuild();
-  gl.bindBuffer(gl.ARRAY_BUFFER, SG.vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M.v), gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, SG.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(M.i), gl.STATIC_DRAW);
-  const nx = RM.nextMyFixture && RM.nextMyFixture(W), adv = nx ? RM.club(W, nx.h === W.my.club ? nx.a : nx.h) : null;
-  const pubs = [...new Set((W.my.sponsors || []).map((s) => s.nom))].slice(0, 7); pubs.push(club.court || club.nom); while (pubs.length < 4) pubs.push(club.nom);
-  const at = sgAtlas({ club: club.col || '#c8102e', court: (club.court || 'RC').toUpperCase(), nom: club.nom, pubs, pel: (W.my.infra.terrain || { lvl: 3 }).lvl, pelWip: !!(W.my.infra.terrain || {}).chantier, ligne: adv ? 'Prochain match : ' + adv.nom : 'Saison ' + W.season.year + '-' + (W.season.year + 1) });
-  gl.bindTexture(gl.TEXTURE_2D, SG.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+function sgUpload(T, sp) {
+  T = T || SG; sp = sp || sgSpecMine();
+  const club = sp.club, S = sp.stade;
+  const sig = JSON.stringify([club.id, club.col, club.col2, S, sp.infra, Math.round(sp.fill * 20), sp.sponsors]);
+  if (sig === T.sig) return;
+  const gl = T.gl, M = sgBuild(sp, T);
+  gl.bindBuffer(gl.ARRAY_BUFFER, T.vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M.v), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(M.i), gl.STATIC_DRAW);
+  const mine = club.id === W.my.club, nx = mine && RM.nextMyFixture && RM.nextMyFixture(W), adv = nx ? RM.club(W, nx.h === W.my.club ? nx.a : nx.h) : null;
+  const pubs = [...new Set(sp.sponsors)].slice(0, 7); pubs.push(club.court || club.nom); while (pubs.length < 4) pubs.push(club.nom);
+  const at = sgAtlas({ club: club.col || '#c8102e', court: (club.court || 'RC').toUpperCase(), nom: club.nom, pubs, pel: (sp.infra.terrain || { lvl: 3 }).lvl, pelWip: !!(sp.infra.terrain || {}).chantier, ligne: T.ligne || (adv ? 'Prochain match : ' + adv.nom : 'Saison ' + W.season.year + '-' + (W.season.year + 1)) });
+  gl.bindTexture(gl.TEXTURE_2D, T.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, at); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const an = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-  SG.sig = sig; SG.shDirty = true;
+  T.sig = sig; T.shDirty = true;
 }
 const SG_SUN = sgNorm([-0.42, -0.62, 0.66]);
 function sgLS() { return sgMulM(sgOrtho(-235, 235, -235, 235, 50, 900), sgLook(sgMulV(SG_SUN, 450), [0, 0, 0], [0, 0, 1])); }
@@ -7774,7 +8043,7 @@ function sgDraw(Wd, H, dpr) {
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   const LS = sgLS();
   if (SG.shDirty) {
-    gl.useProgram(SG.pSh); sgAttrs(SG.pSh); gl.bindFramebuffer(gl.FRAMEBUFFER, SG.shFb); gl.viewport(0, 0, SG.shN, SG.shN);
+    gl.useProgram(SG.pSh); sgAttrs(SG.pSh, SG); gl.bindFramebuffer(gl.FRAMEBUFFER, SG.shFb); gl.viewport(0, 0, SG.shN, SG.shN);
     gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(gl.getUniformLocation(SG.pSh, 'uVP'), false, LS); gl.drawElements(gl.TRIANGLES, SG.n, gl.UNSIGNED_INT, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); SG.shDirty = false;
@@ -7782,7 +8051,7 @@ function sgDraw(Wd, H, dpr) {
   const { eye, VP } = sgCam(Wd, H), N = SG.nuit;
   gl.viewport(0, 0, pw, ph);
   const sky = N ? [0.05, 0.07, 0.11] : [0.74, 0.82, 0.9]; gl.clearColor(...sky, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  const p = SG.pMain, U = (n) => gl.getUniformLocation(p, n); gl.useProgram(p); sgAttrs(p);
+  const p = SG.pMain, U = (n) => gl.getUniformLocation(p, n); gl.useProgram(p); sgAttrs(p, SG);
   gl.uniformMatrix4fv(U('uVP'), false, VP); gl.uniformMatrix4fv(U('uLS'), false, LS);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, SG.tex); gl.uniform1i(U('uTex'), 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SG.shTex); gl.uniform1i(U('uSh'), 1); gl.activeTexture(gl.TEXTURE0);
@@ -7847,7 +8116,7 @@ function stadeGLPick(e) {
     SG.pkSize = pw + 'x' + ph;
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, SG.pkFb); gl.viewport(0, 0, pw, ph); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(SG.pPk); sgAttrs(SG.pPk); gl.uniformMatrix4fv(gl.getUniformLocation(SG.pPk, 'uVP'), false, SG.VP); gl.drawElements(gl.TRIANGLES, SG.n, gl.UNSIGNED_INT, 0);
+  gl.useProgram(SG.pPk); sgAttrs(SG.pPk, SG); gl.uniformMatrix4fv(gl.getUniformLocation(SG.pPk, 'uVP'), false, SG.VP); gl.drawElements(gl.TRIANGLES, SG.n, gl.UNSIGNED_INT, 0);
   const px4 = new Uint8Array(4); gl.readPixels(clamp(px, 0, pw - 1), clamp(py, 0, ph - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   const z = SG.zones[px4[0]];
@@ -7855,6 +8124,202 @@ function stadeGLPick(e) {
   return true;
 }
 function stadeNuit() { SG.nuit = !SG.nuit; drawStade3d(); const b = document.getElementById('stadenuit'); if (b) b.textContent = SG.nuit ? 'Jour' : 'Soir de match'; }
+
+</script>
+<script>
+// Match en direct en vraie 3D (WebGL) : le stade du club qui reçoit (le tien, tel que tu l'as construit), ses couleurs,
+// ses sponsors, et des joueurs articulés qui courent, avec la tenue de chaque équipe (motif compris), leur gabarit réel,
+// leur peau et leurs cheveux. Le moteur ne change pas : la 3D montre les mêmes positions que la vue de dessus.
+// Si WebGL manque, l'ancienne vue dessinée (live3d.js) prend le relais.
+'use strict';
+const LG = { cv: null, gl: null, ok: null, sig: '', zones: [''], zi: {}, box: {}, n: 0, shDirty: true, ps: {}, t: 0 };
+
+function liveGLHide() { if (LG.cv) LG.cv.style.display = 'none'; }
+// tenue d'une équipe pour ce match : la vraie tenue (domicile ou extérieur) pour mon club, les couleurs du club sinon
+function lgKit(clubId, shirt, line) {
+  if (clubId === W.my.club && W.my.marque) {
+    const M = W.my.marque, k = colDist(M.dom.c1, shirt) <= colDist(M.ext.c1, shirt) ? M.dom : M.ext;
+    return { c1: k.c1, c2: k.c2, c3: k.c3, short: k.short, bas: k.bas, motif: k.motif };
+  }
+  const c = RM.club(W, clubId), dark = colDist(shirt, '#ffffff') > 90;
+  return { c1: shirt, c2: line, c3: line, short: shirt === c.col ? (dark ? '#15171c' : '#f2f2f2') : line, bas: shirt, motif: shirt === c.col ? (c.id % 3 === 0 ? 'cerceaux' : c.id % 3 === 1 ? 'epaules' : 'uni') : 'uni' };
+}
+const LG_SKIN = ['#f3cfb0', '#e6b38f', '#d39b72', '#b07a52', '#8a5a3a', '#5e3d27'];
+const LG_HAIR = ['#17110d', '#2f2118', '#5a3c22', '#9b7441', '#c9a46b', '#1f1f1f'];
+function lgLook(p) {
+  if (p.look) return { skin: SKINS[p.look.peau] || SKINS[2], hair: HAIRC[p.look.couleur] || HAIRC[1], bald: p.look.cheveux === 'bald', long: ['bun', 'afro'].includes(p.look.cheveux) };
+  const h = sgHash(String(p.id) + (p.nom || '')), dark = ['Fidji', 'Tonga', 'Samoa'].includes(p.nat);
+  const skin = dark ? LG_SKIN[3 + (h % 3)] : LG_SKIN[h % 4 === 3 ? 3 : h % 3];
+  return { skin, hair: LG_HAIR[(h >>> 3) % (dark ? 2 : 6)], bald: (h >>> 7) % 11 === 0, long: (h >>> 9) % 7 === 0 };
+}
+
+// ---------- un joueur articulé ----------
+function lgFigure(M, P, th, p, kit, st, pose) {
+  const L = p.look || (p.look = lgLook(p)), h = (p.a && p.a.taille || 185) / 100, sc = h / 1.85;
+  const wf = Math.max(0.82, Math.min(1.28, 0.9 + ((p.a && p.a.poids || 100) - 95) / 110));
+  const f = [Math.cos(th), Math.sin(th), 0], s = [Math.sin(th), -Math.cos(th), 0];
+  const A = st.amp, ph = st.ph, bob = 0.05 * A * Math.abs(Math.sin(ph));
+  const Wp = (r, fw, z) => [P[0] + s[0] * r + f[0] * fw, P[1] + s[1] * r + f[1] * fw, z + bob];
+  const Dv = (r, fw, z) => [s[0] * r + f[0] * fw, s[1] * r + f[1] * fw, z];
+  const B = (a, b, w, col) => sgBeam(M, a, b, w, col, {});
+  // ombre au sol
+  const sh = [0.16, 0.3, 0.18], R = 0.55 * wf, cen = [P[0], P[1], 0.035];
+  for (let i = 0; i < 8; i++) { const a0 = i * Math.PI / 4, a1 = (i + 1) * Math.PI / 4; sgTri(M, cen, [P[0] + Math.cos(a0) * R, P[1] + Math.sin(a0) * R * 0.8, 0.035], [P[0] + Math.cos(a1) * R, P[1] + Math.sin(a1) * R * 0.8, 0.035], sh, {}, [P[0], P[1], -1]); }
+  const hipZ = 0.95 * sc - (pose.crouch || 0) * 0.25;
+  // jambes
+  for (const sd of [-1, 1]) {
+    const ang = sd * Math.sin(ph) * A + (pose.crouch || 0) * 0.5, kb = (0.15 + 0.75 * A) * (0.5 + 0.5 * Math.sin(ph * sd + (sd > 0 ? 0 : Math.PI) + 1.3)) + (pose.crouch || 0) * 0.9;
+    const hip = Wp(sd * 0.1 * wf, 0, hipZ), d1 = Dv(0, Math.sin(ang), -Math.cos(ang)), knee = sgAdd(hip, sgMulV(d1, 0.46 * sc));
+    const d2 = Dv(0, Math.sin(ang - kb), -Math.cos(ang - kb)), ankle = sgAdd(knee, sgMulV(d2, 0.44 * sc));
+    B(hip, sgAdd(hip, sgMulV(d1, 0.2 * sc)), 0.21 * wf, kit.short);
+    B(sgAdd(hip, sgMulV(d1, 0.18 * sc)), knee, 0.17 * wf, L.skin);
+    B(knee, ankle, 0.13 * wf, kit.bas);
+    B(sgAdd(knee, sgMulV(d2, 0.02)), sgAdd(knee, sgMulV(d2, 0.07)), 0.14 * wf, kit.c2);
+    B(sgAdd(ankle, Dv(0, -0.05, 0)), sgAdd(ankle, Dv(0, 0.2, -0.02)), 0.1, '#16181c');
+  }
+  // short
+  sgOBox(M, Wp(0, 0, hipZ + 0.03), s, [0, 0, 1], f, 0.2 * wf, 0.11, 0.13 * wf, kit.short, {});
+  // buste penché vers l'avant quand il court, avec le motif du maillot
+  const lean = 0.1 * A + (pose.lean || 0), u = Dv(0, Math.sin(lean), Math.cos(lean)), base = Wp(0, 0, hipZ + 0.1), len = 0.56 * sc, hw = 0.25 * wf, hd = 0.14 * wf;
+  const slab = (t0, t1, r0, r1, col) => sgOBox(M, sgAdd(base, sgAdd(sgMulV(u, len * (t0 + t1) / 2), sgMulV(s, hw * (r0 + r1) / 2))), s, u, f, hw * (r1 - r0) / 2, len * (t1 - t0) / 2, hd, col, {});
+  const m = kit.motif;
+  if (m === 'cerceaux') for (let i = 0; i < 5; i++) slab(i / 5, (i + 1) / 5, -1, 1, i % 2 ? kit.c2 : kit.c1);
+  else if (m === 'bandes') for (let i = 0; i < 5; i++) slab(0, 1, -1 + i * 0.4, -1 + (i + 1) * 0.4, i % 2 ? kit.c2 : kit.c1);
+  else if (m === 'moitie') { slab(0, 1, -1, 0, kit.c1); slab(0, 1, 0, 1, kit.c2); }
+  else if (m === 'epaules') { slab(0, 0.72, -1, 1, kit.c1); slab(0.72, 1, -1, 1, kit.c2); }
+  else if (m === 'chevron' || m === 'diagonale') { slab(0, 0.5, -1, 1, kit.c1); slab(0.5, 0.66, -1, 1, kit.c2); slab(0.66, 1, -1, 1, kit.c1); }
+  else slab(0, 1, -1, 1, kit.c1);
+  const top = sgAdd(base, sgMulV(u, len));
+  sgOBox(M, sgAdd(top, sgMulV(u, 0.015)), s, u, f, 0.1, 0.03, 0.09, kit.c3, {});
+  // tête
+  const neck = sgAdd(top, sgMulV(u, 0.06)), head = sgAdd(top, sgMulV(u, 0.19 * sc));
+  B(top, neck, 0.11, L.skin);
+  sgOBox(M, head, s, [0, 0, 1], f, 0.1, 0.125, 0.115, L.skin, {});
+  if (!L.bald) { sgOBox(M, sgAdd(head, [0, 0, 0.07]), s, [0, 0, 1], f, 0.108, 0.07, 0.122, L.hair, {}); sgOBox(M, sgAdd(head, sgAdd(sgMulV(f, -0.06), [0, 0, L.long ? -0.06 : 0.01])), s, [0, 0, 1], f, 0.105, L.long ? 0.12 : 0.08, 0.06, L.hair, {}); }
+  sgOBox(M, sgAdd(head, sgAdd(sgMulV(f, 0.112), [0, 0, 0.02])), s, [0, 0, 1], f, 0.07, 0.015, 0.006, '#2a1c14', {}); // sourcils : on voit de quel côté il regarde
+  // bras : balancier opposé aux jambes, ou ballon tenu à deux mains
+  for (const sd of [-1, 1]) {
+    const shd = sgAdd(top, sgAdd(sgMulV(s, sd * (hw + 0.04)), sgMulV(u, -0.07)));
+    const a = pose.carry ? 0.75 : pose.reach ? 1.3 : -sd * Math.sin(ph) * A * 0.85, out = pose.carry ? -sd * 0.06 : sd * 0.12;
+    const d1 = sgNorm(Dv(out, Math.sin(a), -Math.cos(a))), elbow = sgAdd(shd, sgMulV(d1, 0.3 * sc));
+    const b = a + (pose.carry ? 0.9 : 0.35 + 0.4 * A), d2 = sgNorm(Dv(pose.carry ? -sd * 0.5 : out * 0.5, Math.sin(b), -Math.cos(b))), hand = sgAdd(elbow, sgMulV(d2, 0.27 * sc));
+    B(shd, sgAdd(shd, sgMulV(d1, 0.14 * sc)), 0.15 * wf, kit.c1);
+    B(sgAdd(shd, sgMulV(d1, 0.13 * sc)), elbow, 0.12 * wf, L.skin);
+    B(elbow, hand, 0.1 * wf, L.skin);
+  }
+  return { back: sgAdd(base, sgAdd(sgMulV(u, len * 0.62), sgMulV(f, -hd - 0.02))), head: sgAdd(head, [0, 0, 0.32]), chest: sgAdd(base, sgAdd(sgMulV(u, len * 0.55), sgMulV(f, hd + 0.18))) };
+}
+// ballon ovale : losange étiré dans le sens de la marche
+function lgBall(M, c, dir) {
+  const d = sgNorm([dir[0], dir[1], 0.25]), s = sgNorm(sgCross(d, [0, 0, 1])), u = sgCross(s, d), L = 0.15, Wd = 0.095;
+  const tip1 = sgAdd(c, sgMulV(d, L)), tip2 = sgAdd(c, sgMulV(d, -L)), ring = [sgAdd(c, sgMulV(s, Wd)), sgAdd(c, sgMulV(u, Wd)), sgAdd(c, sgMulV(s, -Wd)), sgAdd(c, sgMulV(u, -Wd))];
+  for (let i = 0; i < 4; i++) { const a = ring[i], b = ring[(i + 1) % 4], col = i % 2 ? '#efe4c9' : '#e2d3b0'; sgTri(M, a, b, tip1, col, { emi: 0.1 }, c); sgTri(M, a, b, tip2, col, { emi: 0.1 }, c); }
+}
+
+// ---------- dessin d'une image du match ----------
+function liveGLDraw(ctx, Wd, Hd, f, k, o) {
+  if (LG.ok === false || !LIVE) return false;
+  const cv2 = ctx.canvas;
+  try {
+    if (!LG.gl) { const cv = document.createElement('canvas'); cv.id = 'livegl'; if (!sgSetup(LG, cv)) { LG.ok = false; return false; } }
+    const cv = LG.cv, par = cv2.parentElement;
+    if (cv.parentElement !== par) par.insertBefore(cv, cv2);
+    const cw = cv2.clientWidth, ch = cv2.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.style.cssText = `position:absolute;left:${cv2.offsetLeft}px;top:${cv2.offsetTop}px;width:${cw}px;height:${ch}px;display:block;z-index:0;pointer-events:none`;
+    cv2.style.position = 'relative'; cv2.style.zIndex = '1';
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+    const gl = LG.gl, L = o.L, m = o.m, fx = LIVE.fx, cH = RM.club(W, fx.h), cA = RM.club(W, fx.a);
+    LG.ligne = `${cH.nom} – ${cA.nom}`;
+    sgUpload(LG, sgSpecClub(cH, cH.id === W.my.club ? null : 0.82));
+    const N = LG.n;
+    // ---------- caméra (mêmes réglages que l'ancienne vue, la caméra TV monte dans la tribune d'honneur) ----------
+    const ex = f ? f.extra || {} : {};
+    const ball = f ? (ex.carrier && L.shown[ex.carrier] ? L.shown[ex.carrier] : [f.bx, f.by]) : [50, 35];
+    if (LIVE3D.reset) { LIVE3D.x = ball[0]; LIVE3D.y = ball[1]; LIVE3D.reset = false; }
+    const lerp = Math.abs(ball[0] - LIVE3D.x) > 30 ? 0.3 : 0.07;
+    LIVE3D.x += (ball[0] - LIVE3D.x) * lerp; LIVE3D.y += (ball[1] - LIVE3D.y) * lerp;
+    let eye, tgt, foc;
+    if (L.cam === 'tv') { eye = [LIVE3D.x, -13, 16]; tgt = [LIVE3D.x, 33, 0]; foc = Hd * 1.45; }
+    else { const dir = f && f.poss === 'B' ? -1 : 1; eye = [LIVE3D.x - dir * 20, LIVE3D.y * 0.7 + 10, 7]; tgt = [LIVE3D.x + dir * 14, LIVE3D.y, 1]; foc = Hd * 1.1; }
+    const Wv = (q) => [q[0] - 50, q[1] - 35, q[2]];
+    const eyeW = Wv(eye), Pm = sgPersp(2 * Math.atan(Hd / 2 / foc), Wd / Hd, 0.5, 2200), VP = sgMulM(Pm, sgLook(eyeW, Wv(tgt), [0, 0, 1]));
+    const rain = m.weather === 'pluie';
+    // ---------- joueurs, ballon, ligne d'avantage : refaits à chaque image ----------
+    const M = { v: [], i: [], n: 0 }; SGT = LG;
+    const now = performance.now(), dt = Math.min(0.1, LG.t ? (now - LG.t) / 1000 : 0.016); LG.t = now;
+    const marks = [];
+    if (f) {
+      const kits = { A: lgKit(fx.h, o.colA, o.lineA), B: lgKit(fx.a, o.colB, o.lineB) };
+      const bpos = ex.carrier && L.shown[ex.carrier] ? L.shown[ex.carrier] : [f.bx, f.by];
+      for (const id of Object.keys(f.pos)) {
+        const p = o.pl(id); if (!p || !L.shown[id]) continue;
+        const [x, y] = L.shown[id], T = o.team(id), st = LG.ps[id] || (LG.ps[id] = { x, y, ph: Math.random() * 6, amp: 0, th: T === 'A' ? 0 : Math.PI });
+        const vx = (x - st.x) / Math.max(dt, 0.008), vy = (y - st.y) / Math.max(dt, 0.008), v = Math.hypot(vx, vy); st.x = x; st.y = y;
+        st.amp += (Math.min(0.85, v / 5.5) - st.amp) * 0.15; st.ph += dt * (3 + Math.min(v, 9) * 1.1);
+        const want = v > 0.6 ? Math.atan2(vy, vx) : Math.atan2(bpos[1] - y, bpos[0] - x);
+        let dth = want - st.th; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI; st.th += dth * 0.18;
+        const carrier = +id === ex.carrier, tackler = +id === ex.tackler && f.type === 'phase';
+        const pose = { carry: carrier, lean: tackler ? 0.55 * k : carrier ? 0.12 : 0, crouch: f.type === 'melee' ? 0.6 : 0, reach: false };
+        const r = lgFigure(M, Wv([x, y, 0]), st.th, p, kits[T], st, pose);
+        if (carrier && f.type !== 'kick' && f.type !== 'pentir') { LG.ballAt = r.chest; LG.ballDir = [Math.cos(st.th), Math.sin(st.th)]; }
+        marks.push({ p, T, x, y, r, th: st.th, carrier });
+      }
+      let bp, bdir = [1, 0];
+      if (f.type === 'kick' || f.type === 'pentir') {
+        const kp = ex.kicker && L.prev[ex.kicker] ? L.prev[ex.kicker] : [ex.fromX || f.bx, f.by];
+        const tx = f.type === 'pentir' ? (f.poss === 'A' ? 100 : 0) : f.bx, ty = f.type === 'pentir' ? 35 : f.by;
+        const hh = Math.sin(Math.PI * k) * (f.type === 'pentir' ? 9 : 17) + (f.type === 'pentir' ? k * 4 : 0);
+        bp = Wv([kp[0] + (tx - kp[0]) * k, kp[1] + (ty - kp[1]) * k, hh + 0.3]); bdir = [tx - kp[0], ty - kp[1]];
+      } else if (ex.carrier && L.shown[ex.carrier] && LG.ballAt) { bp = LG.ballAt; bdir = LG.ballDir; }
+      else bp = Wv([f.bx, f.by, 0.15]);
+      lgBall(M, bp, bdir);
+      // ligne d'avantage, en tirets jaunes au sol
+      const sx = o.start - 50; for (let y = -35; y < 35; y += 2.4) sgBox(M, sx - 0.12, y, 0.03, sx + 0.12, y + 1.3, 0.05, '#ffd60a', { emi: 0.5 });
+    }
+    LG.ballAt = null; SGT = SG;
+    if (!LG.dvb) { LG.dvb = gl.createBuffer(); LG.dib = gl.createBuffer(); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, LG.dvb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(M.v), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, LG.dib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(M.i), gl.DYNAMIC_DRAW);
+    // ---------- passes de rendu ----------
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+    const LS = sgLS();
+    if (LG.shDirty) {
+      gl.useProgram(LG.pSh); sgAttrs(LG.pSh, LG); gl.bindFramebuffer(gl.FRAMEBUFFER, LG.shFb); gl.viewport(0, 0, LG.shN, LG.shN);
+      gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(gl.getUniformLocation(LG.pSh, 'uVP'), false, LS); gl.drawElements(gl.TRIANGLES, N, gl.UNSIGNED_INT, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); LG.shDirty = false;
+    }
+    gl.viewport(0, 0, cv.width, cv.height);
+    const sky = rain ? [0.42, 0.46, 0.52] : [0.72, 0.8, 0.9]; gl.clearColor(...sky, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const p = LG.pMain, U = (n) => gl.getUniformLocation(p, n); gl.useProgram(p);
+    gl.uniformMatrix4fv(U('uVP'), false, VP); gl.uniformMatrix4fv(U('uLS'), false, LS);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, LG.tex); gl.uniform1i(U('uTex'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, LG.shTex); gl.uniform1i(U('uSh'), 1); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform3fv(U('uSun'), SG_SUN); gl.uniform3fv(U('uSunC'), rain ? [0.3, 0.3, 0.32] : [0.86, 0.8, 0.7]);
+    gl.uniform3fv(U('uSky'), rain ? [0.6, 0.63, 0.68] : [0.56, 0.62, 0.72]); gl.uniform3fv(U('uGnd'), [0.34, 0.32, 0.3]);
+    gl.uniform3fv(U('uFog'), sky); gl.uniform3fv(U('uEye'), eyeW);
+    gl.uniform1f(U('uNight'), 0); gl.uniform1f(U('uFogD'), rain ? 150 : 260); gl.uniform1f(U('uShS'), 0.7 / LG.shN); gl.uniform1f(U('uSel'), -10);
+    sgAttrs(p, LG); gl.drawElements(gl.TRIANGLES, N, gl.UNSIGNED_INT, 0);
+    sgAttrs(p, LG, LG.dvb, LG.dib); gl.drawElements(gl.TRIANGLES, M.i.length, gl.UNSIGNED_INT, 0);
+    // ---------- calque du dessus : repères, numéros, nom du porteur, pluie ----------
+    ctx.clearRect(0, 0, Wd, Hd);
+    const pr = (q) => { const w = VP[3] * q[0] + VP[7] * q[1] + VP[11] * q[2] + VP[15]; if (w < 0.6) return null; return [((VP[0] * q[0] + VP[4] * q[1] + VP[8] * q[2] + VP[12]) / w * 0.5 + 0.5) * Wd, (1 - ((VP[1] * q[0] + VP[5] * q[1] + VP[9] * q[2] + VP[13]) / w * 0.5 + 0.5)) * Hd, w]; };
+    const camF = sgNorm(sgSub(Wv(tgt), eyeW));
+    for (const mk of marks) {
+      const mine = mk.T === L.T, hd = pr(mk.r.head); if (!hd) continue;
+      const sz = foc / hd[2];
+      if (mine && sz > 6) { const tw = Math.max(3, Math.min(8, sz * 0.22)), ty = hd[1]; ctx.beginPath(); ctx.moveTo(hd[0] - tw, ty - tw * 1.3); ctx.lineTo(hd[0] + tw, ty - tw * 1.3); ctx.lineTo(hd[0], ty); ctx.closePath(); ctx.fillStyle = '#64d2ff'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke(); }
+      if (mine && mk.p.energy < 55 && sz > 6) { const ft = pr(Wv([mk.x, mk.y, 0])); if (ft) { ctx.beginPath(); ctx.ellipse(ft[0], ft[1], sz * 0.6, sz * 0.22, 0, 0, 7); ctx.strokeStyle = 'rgba(255,159,10,0.85)'; ctx.lineWidth = 2; ctx.stroke(); } }
+      // numéro dans le dos, quand on voit le dos du joueur
+      if (sz > 16 && Math.cos(mk.th) * camF[0] + Math.sin(mk.th) * camF[1] > 0.25) { const b = pr(mk.r.back); if (b) { const kit = mk.T === 'A' ? lgKit(fx.h, o.colA, o.lineA) : lgKit(fx.a, o.colB, o.lineB); ctx.fillStyle = sgLum(kit.c1) > 0.6 ? '#111' : '#fff'; ctx.font = `800 ${Math.round(Math.min(30, sz * 0.32))}px -apple-system,system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mk.p.slot || mk.p.num || '', b[0], b[1]); } }
+      if (mk.carrier) { ctx.font = '600 12px -apple-system,system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(mk.p.nom).width + 10, ty = hd[1] - 22; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(hd[0] - w / 2, ty - 8, w, 17); ctx.fillStyle = '#fff'; ctx.fillText(mk.p.nom, hd[0], ty + 1); }
+    }
+    if (rain) { ctx.strokeStyle = 'rgba(220,230,255,0.28)'; ctx.lineWidth = 1; for (let i = 0; i < 110; i++) { const x = (i * 137 + now / 3) % Wd, y = (i * 89 + now / 1.6) % Hd; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 11); ctx.stroke(); } }
+    ctx.font = '600 13px -apple-system,system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(8, 8, 128, 22); ctx.fillStyle = '#fff';
+    ctx.fillText(L.cam === 'tv' ? 'Vue TV' : 'Derrière l\'action', 14, 24);
+    cv.style.display = 'block'; LG.ok = true; return true;
+  } catch (e) { console.warn('Match 3D : retour à la vue simple.', e); LG.ok = false; if (LG.cv) LG.cv.remove(); SGT = SG; return false; }
+}
 
 </script>
 <script>
@@ -7935,6 +8400,7 @@ function liveBanner(f) {
 // ---------- Dessin ----------
 const IG = 8;
 function livePitch2D(ctx, Wd, Hd, sx, sy, m) {
+  if (typeof liveGLHide === 'function') liveGLHide();
   // pelouse
   ctx.fillStyle = '#2d6a39'; ctx.fillRect(0, 0, Wd, Hd);
   for (let i = 0; i < 10; i += 2) { ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fillRect(sx(i * 10), 0, sx(10) - sx(0), Hd); }
@@ -8095,7 +8561,7 @@ function kitCols() {
   const cH = RM.club(W, LIVE.fx.h), cA = RM.club(W, LIVE.fx.a);
   const colA = cH.col, lineA = cH.col2 || '#ffffff';
   const cand = [[cA.col, cA.col2 || '#ffffff'], [cA.col2, cA.col], ['#f4f4f4', cA.col], ['#16181d', cA.col2 || '#ffffff']].filter((c) => c[0]);
-  const pick = cand.find((c) => colDist(c[0], colA) > 70) || cand[cand.length - 1];
+  const pick = cand.find((c) => colDist(c[0], colA) > 110) || cand[cand.length - 1]; // assez d'écart pour reconnaître les deux équipes de loin
   return { colA, lineA, colB: pick[0], lineB: pick[1] && colDist(pick[1], pick[0]) > 40 ? pick[1] : (colDist(pick[0], '#ffffff') > 90 ? '#ffffff' : '#111111') };
 }
 function kitTag(T) {
@@ -8146,6 +8612,8 @@ function liveTalk(k) {
 const LIVE3D = { x: 50, y: 35, reset: true };
 
 function live3D(ctx, Wd, Hd, f, k, o) {
+  if (typeof liveGLDraw === 'function' && o.pl && liveGLDraw(ctx, Wd, Hd, f, k, o)) return;
+  if (typeof liveGLHide === 'function') liveGLHide();
   const L = o.L, m = o.m;
   // ---------- caméra ----------
   const ex = f ? f.extra || {} : {};
@@ -8504,7 +8972,7 @@ function kitGLInit(cv) {
     // 2 = design projeté assombri (coutures), 3 = couleur unie uC (col, revers, empiècements)
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 aP; attribute vec3 aN; attribute vec2 aT; uniform mat4 uM; uniform mat4 uP; uniform vec3 uK; uniform vec3 uO;
       varying vec3 vN; varying vec2 vT; varying vec3 vW; varying vec3 vO; varying vec3 vNo;
-      void main(){ vec4 w = uM * vec4(aP * uK + uO, 1.0); vW = w.xyz; vN = mat3(uM) * aN; vT = aT; vO = aP; vNo = aN; gl_Position = uP * w; }`));
+      void main(){ vec3 sg = sign(uK); vec4 w = uM * vec4(aP * uK + uO, 1.0); vW = w.xyz; vN = mat3(uM) * (aN * sg); vT = aT; vO = aP * sg; vNo = aN * sg; gl_Position = uP * w; }`));
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 vN; varying vec2 vT; varying vec3 vW; varying vec3 vO; varying vec3 vNo;
       uniform sampler2D uS; uniform sampler2D uS2; uniform float uMd; uniform vec3 uC;
       void main(){ vec3 n = normalize(vN); vec4 c;
@@ -8828,11 +9296,11 @@ function kitGLDraw() {
   const isz = K.big ? 4 : 2, itp = K.big ? g.UNSIGNED_INT : g.UNSIGNED_SHORT;
   g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, K.bI);
   if (!K.vrai) { g.uniform3f(U('uK'), 1, 1, 1); g.uniform3f(U('uO'), 0, 0, 0); g.drawElements(g.TRIANGLES, K.n, itp, 0); return true; }
-  g.uniform3f(U('uK'), 0.7, 1.04, 1.75); g.uniform3f(U('uO'), 0, 0.06, 0); // short plus large et plus épais, à la mesure du maillot
+  g.uniform3f(U('uK'), 0.63, 1.0, 1.3); g.uniform3f(U('uO'), 0, 0.04, 0); // short un peu plus épais qu'à l'origine, sans dépasser du maillot
   g.drawElements(g.TRIANGLES, K.n - K.nShirt, itp, K.nShirt * isz);
   // le vrai modèle : corps (design projeté), coutures (assombries), finitions (couleur d'accent)
   g.disableVertexAttribArray(lT); g.vertexAttrib2f(lT, 0, 0);
-  g.uniform3f(U('uK'), 1.1, 1.1, 1.1); g.uniform3f(U('uO'), 0, 0.35, 0);
+  g.uniform3f(U('uK'), -1.1, 1.1, -1.1); g.uniform3f(U('uO'), 0, 0.35, 0); // modèle retourné : son col en V passe devant
   const acc = k.c3 || '#ffffff', ci = parseInt(acc.slice(1), 16);
   for (const q of K.vrai) {
     at('aP', q.bP, 3, g.SHORT, true); at('aN', q.bN, 3, g.BYTE, true, 4);
