@@ -374,6 +374,46 @@ label.f { display: block; color: var(--txt2); font-size: 12px; margin: 12px 0 5p
 .pos.ghost { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22); color: var(--txt2); font-weight: 600; }
 .posl { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 
+/* ---------- Assistant ---------- */
+#abtn { position: fixed; right: 22px; bottom: 22px; z-index: 60; width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
+  background: linear-gradient(145deg, var(--club, #2f6fed), #1c2a44); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.45); display: grid; place-items: center; }
+#abtn:hover { transform: translateY(-1px); }
+#abtn .badge { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--red); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+#abtn .dotb { position: absolute; top: 4px; right: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); border: 2px solid #1c2a44; }
+body.title #abtn, body.title #apanel { display: none; }
+#apanel { position: fixed; right: 22px; bottom: 90px; z-index: 61; width: 400px; max-width: calc(100vw - 24px); max-height: calc(100vh - 130px); display: none; flex-direction: column;
+  background: var(--bg2, #161b26); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.55); overflow: hidden; }
+body.aopen #apanel { display: flex; }
+#apanel .ahead { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
+#apanel .aav { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--club, #2f6fed); color: #fff; }
+#apanel .abody { overflow-y: auto; padding: 12px 14px 16px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+#apanel .ah3 { font-weight: 650; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--txt2, #aab); margin-bottom: 8px; }
+#apanel .acard { border-left: 3px solid; background: rgba(255,255,255,.04); border-radius: 10px; padding: 9px 10px; margin-bottom: 8px; }
+#apanel .achat { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+#apanel .aq { align-self: flex-end; background: var(--club, #2f6fed); color: #fff; border-radius: 14px 14px 4px 14px; padding: 7px 11px; font-size: 13px; max-width: 85%; }
+#apanel .ar { align-self: flex-start; background: rgba(255,255,255,.07); border-radius: 14px 14px 14px 4px; padding: 8px 11px; font-size: 13px; line-height: 1.45; max-width: 92%; }
+#apanel .achips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipq { border: 1px solid rgba(255,255,255,.16); background: transparent; color: inherit; border-radius: 16px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; }
+.chipq:hover { background: rgba(255,255,255,.07); }
+.tog { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.tog:last-child { border-bottom: 0; }
+.sw { position: relative; width: 44px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.18); border: 0; cursor: pointer; flex: none; transition: background .15s; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sw.on { background: var(--green); }
+.sw.on::after { left: 21px; }
+.avis { background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; margin-top: 4px; font-style: italic; }
+
+/* ---------- Maillot ---------- */
+.kitcv { width: 100%; display: block; margin: 8px 0; cursor: grab; border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.07), rgba(255,255,255,0) 70%); }
+.kitcv:active { cursor: grabbing; }
+.kcols { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.kcol { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--txt2); cursor: pointer; }
+.kcol input[type=color] { width: 34px; height: 34px; border: 0; padding: 0; border-radius: 8px; background: none; cursor: pointer; }
+.kcol input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.kcol input[type=color]::-webkit-color-swatch { border: 1px solid rgba(255,255,255,.25); border-radius: 8px; }
+.infav { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 750; font-size: 14px; flex: none; }
+.card.featured { box-shadow: inset 0 0 0 1px var(--gold); }
+
 </style>
 <style>
 /* ============================================================
@@ -550,6 +590,12 @@ label.f { display: block; color: var(--txt2); font-size: 12px; margin: 12px 0 5p
   #main { padding: 20px 20px 50px; }
   .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g31, .g21 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 820px) {
+  #abtn { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 50px; height: 50px; }
+  #apanel { left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 82vh; max-height: 82dvh; border-radius: 18px 18px 0 0; z-index: 85;
+    padding-bottom: env(safe-area-inset-bottom); }
+  body.aopen #abtn { display: none; }
 }
 
 </style>
@@ -2828,7 +2874,7 @@ window.PHOTOS = {};
   };
 
   RM.fk = (k) => (Math.abs(k) >= 1000 ? (k / 1000).toFixed(2).replace('.', ',') + ' M€' : Math.round(k) + ' k€');
-  RM.newMonth = () => ({ billet: 0, hosp: 0, abos: 0, transferts: 0, deplacements: 0, travaux: 0, ventes: 0, primes: 0 });
+  RM.newMonth = () => ({ billet: 0, hosp: 0, abos: 0, transferts: 0, deplacements: 0, travaux: 0, ventes: 0, primes: 0, divers: 0 });
 
   // masse salariale (k€/an) : joueurs professionnels et jeunes sous contrat
   RM.masse = (W, id) => RM.sum(Object.values(W.players).filter((p) => p.club === (id || W.my.club) && p.contrat && !p.contrat.jeune).map((p) => p.contrat.salaire));
@@ -2840,18 +2886,18 @@ window.PHOTOS = {};
     const rev = {
       'Billetterie': mc.billet, 'Abonnements': mc.abos, 'Hospitalités': mc.hosp,
       'Partenariats': RM.sum(W.my.sponsors.map((s) => s.montant)) / 12 * (1 + 0.04 * RM.il(W, 'bureaux')),
-      'Droits audiovisuels': RM.tvMensuel(W), 'Boutique et produits dérivés': (W.my.fans * 1.1 + c.rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) * (W.date.slice(5, 7) === '01' ? 1.8 : 1),
+      'Droits audiovisuels': RM.tvMensuel(W), 'Boutique et produits dérivés': RM.boutiqueMois ? RM.boutiqueMois(W) : (W.my.fans * 1.1 + c.rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) * (W.date.slice(5, 7) === '01' ? 1.8 : 1),
       'Événements au stade': (W.my.stade.ecran + W.my.stade.loges / 25) * 7, 'Primes sportives': mc.primes, 'Ventes de joueurs': mc.ventes
     };
     const dep = {
       'Salaires des joueurs': RM.masse(W) / 12 + RM.sum(RM.youth(W).map((y) => y.contrat.salaire)) / 12,
       'Salaires du staff': RM.masseStaff(W) / 12, 'Charges sociales': (RM.masse(W) + RM.masseStaff(W)) / 12 * 0.42, 'Transferts': mc.transferts, 'Formation': 35 + 25 * RM.il(W, 'formation') + 15 * RM.il(W, 'internat'),
       'Entretien des installations': RM.sum(RM.INFRA.map(([k]) => RM.infraEntretien(k, RM.il(W, k)))) + RM.capacite(W) / 1000 * 3,
-      'Travaux': mc.travaux, 'Déplacements': mc.deplacements, 'Frais médicaux': W.my.coutsMedicaux || 0, 'Fonctionnement du club': RM.fonctionnement(W)
+      'Travaux': mc.travaux, 'Déplacements': mc.deplacements, 'Frais médicaux': W.my.coutsMedicaux || 0, 'Divers (staff, communication, maillot, boutique)': mc.divers || 0, 'Fonctionnement du club': RM.fonctionnement(W)
     };
     const R = RM.sum(Object.values(rev)), D = RM.sum(Object.values(dep));
     // travaux, transferts et ventes sont déjà passés en trésorerie le jour même : ils figurent au bilan sans être recomptés
-    W.my.cash = Math.round(W.my.cash + R - D + mc.travaux + mc.transferts - mc.ventes);
+    W.my.cash = Math.round(W.my.cash + R - D + mc.travaux + mc.transferts + (mc.divers || 0) - mc.ventes);
     const prev = RM.addDays(W.date, -1).slice(0, 7);
     W.my.mois.push({ mois: prev, rev: roundAll(rev), dep: roundAll(dep), net: Math.round(R - D), cash: W.my.cash });
     if (W.my.mois.length > 48) W.my.mois.shift();
@@ -2878,7 +2924,7 @@ window.PHOTOS = {};
   RM.budgetPrevu = (W) => {
     const homeLeft = W.season.fixtures.filter((f) => f.h === W.my.club && !f.res && f.comp !== 'Amical');
     const bil = RM.sum(homeLeft.map((f) => { const b = RM.billetterie(W, f); return b.recette + b.hosp; }));
-    const rev = { Partenariats: RM.sum(W.my.sponsors.map((s) => s.montant)) * (1 + 0.04 * RM.il(W, 'bureaux')), 'Droits audiovisuels': RM.tvMensuel(W) * 12, 'Billetterie et hospitalités (matchs restants)': bil, Boutique: (W.my.fans * 1.1 + RM.myClub(W).rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) * 12.8 };
+    const rev = { Partenariats: RM.sum(W.my.sponsors.map((s) => s.montant)) * (1 + 0.04 * RM.il(W, 'bureaux')), 'Droits audiovisuels': RM.tvMensuel(W) * 12, 'Billetterie et hospitalités (matchs restants)': bil, Boutique: RM.boutiqueAnnuelle ? RM.boutiqueAnnuelle(W) : (W.my.fans * 1.1 + RM.myClub(W).rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) * 12.8 };
     const dep = { 'Masse salariale joueurs': RM.masse(W), 'Staff': RM.masseStaff(W), 'Fonctionnement': RM.fonctionnement(W) * 12, 'Formation': (35 + 25 * RM.il(W, 'formation') + 15 * RM.il(W, 'internat')) * 12 };
     return { rev, dep, net: RM.sum(Object.values(rev)) - RM.sum(Object.values(dep)) };
   };
@@ -4171,6 +4217,7 @@ window.PHOTOS = {};
     const g = genre || (RM.chance(0.5) ? 'g' : 'f');
     return { id: ++W.ids.s, prenom: RM.pick(PRENOMS_E[g]), genre: g, age, talent: Math.round(35 + RM.R() * 60), revele: age >= 10 ? 10 : 0, poste: RM.pick(POSTES_E), lien: 75 + RM.rnd(0, 15), etape: 'autre', sport: age < 4 ? 'Trop petit pour le sport' : RM.pick(['Football', 'Danse', 'Judo', 'Natation', 'Tennis']), yid: null };
   }
+  RM.newKid = newKid;
   RM.vieInit = (W) => {
     const k1 = newKid(W, 12, 'g'); k1.etape = 'ecole'; k1.sport = 'École de rugby du club (M14)'; k1.revele = 20;
     const k2 = newKid(W, 9, 'f');
@@ -4196,11 +4243,11 @@ window.PHOTOS = {};
     if (W.my.board.confiance < 35) mg.stress = clamp(mg.stress + 1.5, 0, 100);
     mg.stress = clamp(mg.stress + (35 - mg.stress) * 0.08 - (mg.famille - 50) / 25, 0, 100);
     mg.famille = clamp(mg.famille + (55 - mg.famille) * 0.05 - (enSaison ? 1 : 0), 0, 100);
-    V.conj.lien = clamp(V.conj.lien + (mg.famille - 50) / 25 + (60 - V.conj.lien) * 0.02, 0, 100);
+    if (V.conj.prenom) V.conj.lien = clamp(V.conj.lien + (mg.famille - 50) / 25 + (60 - V.conj.lien) * 0.02, 0, 100);
     V.actions = 0;
     const open = (k) => W.inbox.some((m) => !m.fait && m.k === k);
     // crise à la maison
-    if (V.conj.lien < 30 && !open('crise') && RM.chance(0.5)) RM.mail(W, 'Vie privée', V.conj.prenom, 'Il faut qu\'on parle', `${V.conj.prenom} : « Tu n'es jamais là. Les enfants demandent après toi. Ça ne peut plus durer. »`, [['Prendre une semaine pour la famille', 'vie:crise,famille'], ['Promettre de lever le pied', 'vie:crise,promesse'], ['« C\'est mon métier, tu le savais »', 'vie:crise,metier']], { k: 'crise' });
+    if (V.conj.prenom && V.conj.lien < 30 && !open('crise') && RM.chance(0.5)) RM.mail(W, 'Vie privée', V.conj.prenom, 'Il faut qu\'on parle', `${V.conj.prenom} : « Tu n'es jamais là. Les enfants demandent après toi. Ça ne peut plus durer. »`, [['Prendre une semaine pour la famille', 'vie:crise,famille'], ['Promettre de lever le pied', 'vie:crise,promesse'], ['« C\'est mon métier, tu le savais »', 'vie:crise,metier']], { k: 'crise' });
     // petits événements de famille
     else if (RM.chance(0.16) && !open('famille')) {
       const k = RM.pick(V.enfants), nx = RM.nextMyFixture(W);
@@ -4208,8 +4255,8 @@ window.PHOTOS = {};
         [`Spectacle de fin d'année de ${k.prenom}`, `${k.prenom} a un spectacle ${nx && RM.daysBetween(W.date, nx.date) <= 6 ? 'la veille de ton prochain match' : 'samedi'}. Il compte sur toi.`, 'spectacle'],
         [`Anniversaire de ${k.prenom}`, `${k.prenom} fête ses ${k.age + 1} ans ce week-end.`, 'anniv'],
         ['Invitation à dîner', `${V.conj.prenom} a organisé un dîner avec des amis jeudi soir, en pleine préparation de match.`, 'diner']
-      ]);
-      RM.mail(W, 'Vie privée', V.conj.prenom, ev[0], ev[1], [['J\'y serai', 'vie:' + ev[2] + ',oui,' + k.id], ['Désolé, le travail d\'abord', 'vie:' + ev[2] + ',non,' + k.id]], { k: 'famille' });
+      ].filter((e) => V.conj.prenom || e[2] !== 'diner'));
+      RM.mail(W, 'Vie privée', V.conj.prenom || k.prenom, ev[0], ev[1], [['J\'y serai', 'vie:' + ev[2] + ',oui,' + k.id], ['Désolé, le travail d\'abord', 'vie:' + ev[2] + ',non,' + k.id]], { k: 'famille' });
     }
   };
   // chaque 1er juillet : les enfants grandissent, une naissance est possible
@@ -4224,7 +4271,7 @@ window.PHOTOS = {};
       if (k.etape === 'ecole' && k.age >= 14) { k.etape = 'pole'; k.sport = 'Club et sélection régionale'; jr(W, `${k.prenom} est retenu en sélection régionale.`); }
       if (k.etape === 'pole' && k.age >= 15) RM.mail(W, 'Formation', RM.staffNom(W, 'formation'), `${k.prenom} au centre de formation ?`, `${k.prenom} a l'âge d'entrer au centre de formation. ${RM.kidStars(k).sur ? 'Je pense qu\'il a de vraies qualités.' : 'Difficile de juger son potentiel pour l\'instant.'} C'est ta décision, mais le vestiaire regardera comment tu le traites.`, [['L\'intégrer au centre', 'kid:' + k.id + ',centre'], ['Le laisser au club amateur', 'kid:' + k.id + ',amateur']], { k: 'kid' });
     }
-    if (V.enfants.length < 4 && V.conj.lien > 55 && RM.chance(0.3)) {
+    if (V.enfants.length < 4 && V.conj.prenom && !V.grossesse && V.conj.lien > 55 && RM.chance(0.12)) {
       const b = newKid(W, 0); V.enfants.push(b); W.my.manager.energie = clamp(W.my.manager.energie - 10, 0, 100);
       jr(W, `Naissance de ${b.prenom} ! Les nuits vont être courtes.`);
       RM.mail(W, 'Vie privée', V.conj.prenom, `Bienvenue à ${b.prenom}`, `${b.prenom} est né cet été. Toute la famille va bien. Prévois quelques nuits courtes : énergie −10.`, [], { k: 'naissance' });
@@ -4249,7 +4296,7 @@ window.PHOTOS = {};
       case 'match': if (k.etape === 'autre') return `${k.prenom} ne joue pas encore au rugby.`; k.lien = clamp(k.lien + 6, 0, 100); k.revele = clamp(k.revele + 7, 0, 100); mg.energie = clamp(mg.energie - 3, 0, 100); mg.famille = clamp(mg.famille + 4, 0, 100); t = `Tu étais au bord du terrain. ${k.prenom} a ${RM.chance(k.talent / 120) ? 'été le meilleur joueur du match' : 'tout donné'}.`; break;
       case 'jardin': k.lien = clamp(k.lien + 4, 0, 100); k.revele = clamp(k.revele + 4, 0, 100); if (k.age < 16 && !k.yid) k.talent = clamp(k.talent + 0.6, 0, 100); mg.stress = clamp(mg.stress - 3, 0, 100); t = `Une heure de passes au jardin avec ${k.prenom}. Il progresse, et toi tu décompresses.`; break;
       case 'parler': k.lien = clamp(k.lien + 5, 0, 100); t = k.age >= 15 ? `${k.prenom} veut être traité comme les autres joueurs. Il te l'a dit les yeux dans les yeux.` : `${k.prenom} te raconte sa semaine.`; break;
-      case 'stage': if (W.my.cash < 3) return 'Trésorerie insuffisante.'; if (k.age < 9 || k.yid) return 'Pas de stage possible à cet âge.'; W.my.cash -= 3; k.talent = clamp(k.talent + 1.2, 0, 100); k.revele = clamp(k.revele + 6, 0, 100); k.lien = clamp(k.lien + 2, 0, 100); t = `${k.prenom} part une semaine en stage de rugby (3 k€).`; break;
+      case 'stage': if ((mg.argent || 0) < 3) return 'Il te faut 3 k€ sur ton compte personnel.'; if (k.age < 9 || k.yid) return 'Pas de stage possible à cet âge.'; mg.argent -= 3; k.talent = clamp(k.talent + 1.2, 0, 100); k.revele = clamp(k.revele + 6, 0, 100); k.lien = clamp(k.lien + 2, 0, 100); t = `${k.prenom} part une semaine en stage de rugby (3 k€).`; break;
       case 'rugby': k.etape = k.age >= 14 ? 'pole' : 'ecole'; k.sport = 'École de rugby du club'; k.revele = clamp(k.revele + 10, 0, 100); t = `${k.prenom} s'inscrit à l'école de rugby du club !`; break;
       case 'plustard': t = `${k.prenom} est un peu déçu.`; k.lien = clamp(k.lien - 4, 0, 100); break;
       case 'amateur': k.lien = clamp(k.lien - 6, 0, 100); t = `${k.prenom} continue au club amateur. Il aurait aimé sa chance.`; break;
@@ -4279,8 +4326,8 @@ window.PHOTOS = {};
     if (a === 'vacances') {
       if (W.season.phase !== 'intersaison' && W.season.phase !== 'preparation') return 'Les vacances, c\'est pendant l\'intersaison.';
       if (V.vacances === W.season.year) return 'Vous êtes déjà partis cet été.';
-      if (W.my.cash < 8) return 'Trésorerie insuffisante.';
-      V.vacances = W.season.year; V.conj.lien = clamp(V.conj.lien + 12, 0, 100); V.enfants.forEach((k) => { k.lien = clamp(k.lien + 8, 0, 100); }); mg.energie = clamp(mg.energie + 20, 0, 100); mg.stress = clamp(mg.stress - 15, 0, 100); mg.famille = clamp(mg.famille + 12, 0, 100);
+      if ((mg.argent || 0) < 8) return 'Il te faut 8 k€ sur ton compte personnel.';
+      mg.argent -= 8; V.vacances = W.season.year; V.conj.lien = clamp(V.conj.lien + 12, 0, 100); V.enfants.forEach((k) => { k.lien = clamp(k.lien + 8, 0, 100); }); mg.energie = clamp(mg.energie + 20, 0, 100); mg.stress = clamp(mg.stress - 15, 0, 100); mg.famille = clamp(mg.famille + 12, 0, 100);
       jr(W, 'Deux semaines de vacances en famille. Téléphone coupé.'); return 'Deux semaines de vacances en famille : énergie +20, stress −15.';
     }
     return 'Action inconnue.';
@@ -4314,6 +4361,491 @@ window.PHOTOS = {};
   };
   RM.ACTS.kid = (W, arg) => { const [kid, a] = arg.split(','); return RM.kidAct(W, +kid, a); };
 })(globalThis.RM = globalThis.RM || {});
+
+</script>
+<script>
+// Vie privée, suite : argent personnel du coach, train de vie, couple (mariage, séparation, rencontres),
+// projet d'enfant, investissements dans la formation des enfants, sélections jeunes des enfants joueurs.
+// Montants en k€. Ce sont des réglages du jeu, pas des chiffres réels vérifiés.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  const jr = (W, t) => { const V = W.my.vie; V.journal.unshift([W.date, t]); if (V.journal.length > 80) V.journal.length = 80; };
+  const PRENOMS_P = ['Claire', 'Julie', 'Camille', 'Sarah', 'Marion', 'Léa', 'Chloé', 'Thomas', 'Nicolas', 'Antoine', 'Maxime', 'Julien'];
+  const METIERS = ['Kinésithérapeute', 'Professeur(e)', 'Architecte', 'Infirmier(e)', 'Avocat(e)', 'Journaliste', 'Chef(fe) d\'entreprise', 'Médecin', 'Graphiste'];
+
+  // ---------- Argent personnel ----------
+  RM.TRAIN_DE_VIE = {
+    simple: ['Simple', 4, 'Appartement en ville, une voiture.', { famille: -0.3 }],
+    confort: ['Confortable', 7, 'Maison avec jardin, vacances l\'été.', { famille: 0.3 }],
+    luxe: ['Grand train', 13, 'Belle villa, sorties, voyages.', { famille: 0.8, stress: -0.3 }]
+  };
+  RM.salaireCoach = (W) => { const d = RM.myClub(W).div; return Math.round((d === 1 ? 18 : 8) * (0.8 + (W.my.manager.rep || 55) / 250)); };
+  RM.vie2Init = (W) => {
+    const V = W.my.vie; if (!V) return;
+    const mg = W.my.manager;
+    if (mg.argent == null) mg.argent = 60;
+    if (!V.train) V.train = 'confort';
+    if (!V.conj.statut && V.conj.prenom) V.conj.statut = 'couple';
+    if (!V.inv) V.inv = {};
+    if (!V.argentHist) V.argentHist = [];
+  };
+  const init0 = RM.vieInit;
+  RM.vieInit = (W) => { init0(W); RM.vie2Init(W); };
+  RM.depensePerso = (W, k) => { W.my.manager.argent = Math.round((W.my.manager.argent - k) * 10) / 10; };
+  // fin de mois : salaire, train de vie, pension en cas de séparation
+  RM.vieMois = (W) => {
+    const V = W.my.vie, mg = W.my.manager; if (!V) return;
+    RM.vie2Init(W);
+    const sal = RM.salaireCoach(W), tv = RM.TRAIN_DE_VIE[V.train][1] + V.enfants.filter((k) => !k.yid).length * 0.6;
+    const pension = V.pension || 0; // la pension pour les enfants continue, même avec une nouvelle histoire
+    mg.argent = Math.round((mg.argent + sal - tv - pension) * 10) / 10;
+    V.argentHist.push([W.date.slice(0, 7), sal, -Math.round((tv + pension) * 10) / 10, mg.argent]); if (V.argentHist.length > 24) V.argentHist.shift();
+    if (mg.argent < 0 && !W.my.alerts.argent) { W.my.alerts.argent = true; RM.mail(W, 'Vie privée', 'Ta banque', 'Compte à découvert', `Ton compte personnel est à découvert (${RM.fk(mg.argent)}). Réduis ton train de vie ou évite les dépenses.`); }
+    if (mg.argent >= 0) W.my.alerts.argent = false;
+  };
+  const close0 = RM.closeMonth;
+  RM.closeMonth = (W) => { close0(W); RM.vieMois(W); };
+
+  // ---------- Couple ----------
+  RM.conj2 = (W, a) => {
+    const V = W.my.vie, mg = W.my.manager, C = V.conj; RM.vie2Init(W);
+    if (a === 'bebe') {
+      if (C.statut === 'separe' || !C.prenom) return 'Il faut être en couple pour ce projet.';
+      if (V.grossesse) return 'Un bébé est déjà en route !';
+      if (V.enfants.length >= 5) return 'Cinq enfants, la maison est pleine.';
+      if (V.bebeDemande && RM.addDays(V.bebeDemande, 60) > W.date) return `Vous en avez parlé il y a peu. ${C.prenom} veut y réfléchir encore.`;
+      V.bebeDemande = W.date;
+      const p = clamp((C.lien - 35) / 50, 0.05, 0.92) * (mg.stress > 75 ? 0.6 : 1);
+      if (!RM.chance(p)) { C.lien = clamp(C.lien - 2, 0, 100); jr(W, `Discussion sur un nouvel enfant avec ${C.prenom} : pas maintenant.`); return `${C.prenom} : « Pas maintenant. ${C.lien < 55 ? 'On a déjà du mal à se voir.' : 'Laisse-moi un peu de temps.'} »`; }
+      V.grossesse = { debut: W.date, fin: RM.addDays(W.date, 250 + RM.rnd(0, 40)) };
+      C.lien = clamp(C.lien + 6, 0, 100); mg.famille = clamp(mg.famille + 5, 0, 100);
+      jr(W, `Grande nouvelle : un bébé est en route ! Naissance prévue vers ${RM.fdate(V.grossesse.fin)}.`);
+      return `${C.prenom} est d'accord. Quelques semaines plus tard, c'est confirmé : un bébé est en route (naissance vers ${RM.fdate(V.grossesse.fin)}).`;
+    }
+    if (a === 'mariage') {
+      if (C.statut !== 'couple') return C.statut === 'marie' ? 'Vous êtes déjà mariés.' : 'Il faut être en couple.';
+      if (mg.argent < 25) return 'Un mariage coûte environ 25 k€ : ton compte personnel ne suit pas.';
+      if (C.lien < 60) { C.lien = clamp(C.lien - 4, 0, 100); jr(W, `Demande en mariage à ${C.prenom}. La réponse : « Pas comme ça, pas maintenant. »`); return `${C.prenom} n'est pas prête : votre couple traverse une période difficile.`; }
+      RM.depensePerso(W, 25); C.statut = 'marie'; C.lien = clamp(C.lien + 15, 0, 100); mg.famille = clamp(mg.famille + 10, 0, 100); mg.stress = clamp(mg.stress - 5, 0, 100);
+      V.enfants.forEach((k) => { k.lien = clamp(k.lien + 4, 0, 100); });
+      jr(W, `Mariage avec ${C.prenom} ! Tout le vestiaire était invité.`);
+      W.my.cohesion = clamp(W.my.cohesion + 2, 0, 100);
+      RM.news(W, 'Presse people', `${mg.prenom} ${mg.nom} s'est marié`, `Le coach de ${RM.myClub(W).nom} a dit oui à ${C.prenom}. Les joueurs ont fait une haie d'honneur.`, 'presse');
+      return `Vous êtes mariés ! (25 k€) Famille +10, et le vestiaire a adoré la fête : cohésion +2.`;
+    }
+    if (a === 'separer') {
+      if (C.statut === 'separe' || !C.prenom) return 'Tu es déjà seul.';
+      const n = V.enfants.filter((k) => !k.yid && k.age < 18).length;
+      V.ex = (V.ex || []).concat([{ prenom: C.prenom, fin: W.date }]);
+      V.pension = Math.round(n * 1.2 * 10) / 10;
+      V.conj = { prenom: null, metier: null, lien: 0, statut: 'separe' };
+      V.enfants.forEach((k) => { k.lien = clamp(k.lien - 15, 0, 100); });
+      mg.famille = clamp(mg.famille - 25, 0, 100); mg.stress = clamp(mg.stress + 15, 0, 100); mg.energie = clamp(mg.energie - 8, 0, 100);
+      if (V.grossesse) jr(W, 'Le bébé à venir vivra entre deux maisons.');
+      jr(W, `Séparation avec ${C.prenom}.${n ? ' Les enfants vivront entre deux maisons.' : ''}`);
+      if (W.my.media) W.my.media.image = clamp(W.my.media.image - 2, 0, 100);
+      RM.news(W, 'Presse people', `Séparation pour le coach de ${RM.myClub(W).nom}`, `${mg.prenom} ${mg.nom} et ${C.prenom} ne sont plus ensemble.`, 'presse');
+      return `Vous vous séparez. Stress +15, vie de famille −25${n ? `, pension de ${RM.fk(V.pension)} par mois` : ''}.`;
+    }
+    if (a === 'rencontre') {
+      if (C.statut !== 'separe') return 'Tu es déjà en couple.';
+      if (V.actions >= 3) return 'Tu as déjà passé beaucoup de temps libre cette semaine.';
+      V.actions++; mg.energie = clamp(mg.energie - 2, 0, 100);
+      if (!RM.chance(0.22 + (mg.rep || 55) / 500)) { jr(W, 'Une soirée entre amis. Pas de rencontre.'); return 'Soirée sympa, mais pas de rencontre cette fois.'; }
+      const p = RM.pick(PRENOMS_P.filter((x) => !(V.ex || []).some((e) => e.prenom === x))), m = RM.pick(METIERS);
+      V.rencontre = { prenom: p, metier: m };
+      RM.mail(W, 'Vie privée', p, `Une rencontre : ${p}`, `Tu as rencontré ${p} (${m.toLowerCase()}) lors d'un dîner chez des amis. Le courant est bien passé.`, [['Lui proposer de se revoir', 'vie2:revoir'], ['Pas le moment', 'vie2:pasmoment']], { k: 'rencontre' });
+      return `Tu as rencontré ${p}. Un message t'attend.`;
+    }
+    return RM.conjAct(W, a);
+  };
+  RM.ACTS = RM.ACTS || {};
+  RM.ACTS.vie2 = (W, arg) => {
+    const V = W.my.vie, mg = W.my.manager;
+    if (arg === 'revoir' && V.rencontre) {
+      V.conj = { prenom: V.rencontre.prenom, metier: V.rencontre.metier, lien: 48, statut: 'couple' }; V.rencontre = null; V.pension = V.pension || 0;
+      mg.famille = clamp(mg.famille + 8, 0, 100); mg.stress = clamp(mg.stress - 5, 0, 100);
+      V.enfants.forEach((k) => { if (k.age >= 8) k.lien = clamp(k.lien - 3, 0, 100); });
+      jr(W, `Tu commences une histoire avec ${V.conj.prenom}.`);
+      return `Vous vous revoyez. Une nouvelle histoire commence avec ${V.conj.prenom}. Les plus grands des enfants ont besoin de temps pour l'accepter.`;
+    }
+    if (arg === 'pasmoment') { V.rencontre = null; return 'Tu préfères te concentrer sur le club et les enfants.'; }
+    return '';
+  };
+
+  // ---------- Investir dans la formation des enfants ----------
+  // [clé, libellé, coût k€, âge min, âge max, effet talent (enfant) / potentiel (s'il est au centre), révélation, texte]
+  RM.INVEST_ENFANT = [
+    ['stage', 'Stage de rugby d\'une semaine', 3, 8, 16, 1, 6, 'Une semaine de rugby pendant les vacances.'],
+    ['academie', 'Académie d\'été privée', 8, 10, 17, 2, 10, 'Trois semaines encadrées par d\'anciens internationaux.'],
+    ['coach', 'Coach individuel pour la saison', 14, 11, 20, 3, 15, 'Deux séances par semaine, technique et vidéo.'],
+    ['prepa', 'Préparation physique personnalisée', 6, 13, 21, 1.5, 6, 'Musculation adaptée à son âge, vitesse, prévention des blessures.'],
+    ['nz', 'Un mois en Nouvelle-Zélande', 25, 14, 19, 4, 15, 'Un mois dans une école de rugby réputée de l\'hémisphère Sud.'],
+    ['mental', 'Préparateur mental', 5, 14, 22, 1, 8, 'Gérer la pression d\'être « le fils du coach ».']
+  ];
+  RM.investOptions = (W, k) => {
+    const p = RM.kidPlayer(W, k), age = p ? p.age : k.age, an = W.season.year;
+    return RM.INVEST_ENFANT.map(([key, lib, cout, a0, a1, eff, rev, txt]) => {
+      const deja = ((W.my.vie.inv[k.id] || {})[an] || []).includes(key);
+      const pasRugby = k.etape === 'autre' && key !== 'stage';
+      const raison = age < a0 ? `à partir de ${a0} ans` : age > a1 ? 'trop âgé' : deja ? 'déjà fait cette saison' : pasRugby ? 'il ne joue pas encore au rugby' : (p && !p.jeune) ? 'il est déjà pro' : '';
+      return { key, lib, cout, eff, rev, txt, raison };
+    });
+  };
+  RM.investir = (W, kid, key) => {
+    const V = W.my.vie, mg = W.my.manager, k = V.enfants.find((x) => x.id === kid); if (!k) return 'Enfant introuvable.';
+    RM.vie2Init(W);
+    const o = RM.investOptions(W, k).find((x) => x.key === key); if (!o) return 'Formation inconnue.';
+    if (o.raison) return `Pas possible : ${o.raison}.`;
+    if (mg.argent < o.cout) return `Il te faut ${RM.fk(o.cout)} sur ton compte personnel.`;
+    RM.depensePerso(W, o.cout);
+    const an = W.season.year; V.inv[k.id] = V.inv[k.id] || {}; (V.inv[k.id][an] = V.inv[k.id][an] || []).push(key);
+    // le talent compte moins vers 20 ans : on investit tôt
+    const p = RM.kidPlayer(W, k), age = p ? p.age : k.age, rend = age <= 15 ? 1 : age <= 18 ? 0.8 : 0.55;
+    let t;
+    if (p) {
+      const g = Math.max(1, Math.round(o.eff * rend));
+      p.pa = clamp(p.pa + g, 30, 96);
+      if (key === 'prepa') for (const a of ['vit', 'acc', 'puis', 'force', 'endu']) if (p.a[a] != null) p.a[a] = clamp(p.a[a] + 0.6, 1, 20);
+      if (key === 'coach' || key === 'nz') for (const a of ['passe', 'croch', 'plaq', 'lect', 'decis']) if (p.a[a] != null) p.a[a] = clamp(p.a[a] + 0.5, 1, 20);
+      if (key === 'mental') for (const a of ['sang', 'determ']) if (p.a[a] != null) p.a[a] = clamp(p.a[a] + 1, 1, 20);
+      p.moral = clamp(p.moral + 4, 0, 100);
+      t = `${k.prenom} : ${o.lib.toLowerCase()} (${RM.fk(o.cout)}). Son potentiel progresse (+${g}).`;
+    } else {
+      k.talent = clamp(k.talent + o.eff * rend, 0, 100); k.revele = clamp(k.revele + o.rev, 0, 100);
+      t = `${k.prenom} : ${o.lib.toLowerCase()} (${RM.fk(o.cout)}). Il progresse et on y voit plus clair sur son potentiel.`;
+    }
+    k.lien = clamp(k.lien + 3, 0, 100);
+    if (key === 'nz') { mg.famille = clamp(mg.famille - 2, 0, 100); }
+    jr(W, t); return t;
+  };
+
+  // ---------- Chaque semaine : grossesse, sélections jeunes, rupture subie ----------
+  const week0 = RM.vieWeekly;
+  RM.vieWeekly = (W) => {
+    week0(W);
+    const V = W.my.vie, mg = W.my.manager; if (!V) return;
+    RM.vie2Init(W);
+    if (V.grossesse && W.date >= V.grossesse.fin) {
+      const b = RM.newKid(W, 0); V.enfants.push(b); V.grossesse = null;
+      mg.energie = clamp(mg.energie - 10, 0, 100); mg.famille = clamp(mg.famille + 6, 0, 100);
+      jr(W, `Naissance de ${b.prenom} ! Les nuits vont être courtes.`);
+      RM.mail(W, 'Vie privée', V.conj.prenom || 'Maternité', `Bienvenue à ${b.prenom}`, `${b.prenom} est né${b.genre === 'f' ? 'e' : ''} aujourd'hui. Tout le monde va bien. Énergie −10, vie de famille +6.`, [], { k: 'naissance' });
+      RM.news(W, 'Presse people', `Heureux événement chez ${mg.prenom} ${mg.nom}`, `Le coach de ${RM.myClub(W).nom} est de nouveau parent.`, 'presse');
+      W.my.cohesion = clamp(W.my.cohesion + 1, 0, 100);
+    }
+    // si le couple va très mal et que rien ne change, l'autre peut partir
+    if (V.conj.prenom && V.conj.lien < 12 && RM.chance(0.12)) {
+      const nom = V.conj.prenom; RM.conj2(W, 'separer');
+      RM.mail(W, 'Vie privée', nom, 'Je pars', `${nom} : « Je ne peux plus. Je pars. » Ta vie de famille en prend un coup.`, [], { k: 'rupture' });
+    }
+    // trainTV : effet hebdomadaire du train de vie
+    const e = RM.TRAIN_DE_VIE[V.train][3];
+    if (e.famille) mg.famille = clamp(mg.famille + e.famille, 0, 100);
+    if (e.stress) mg.stress = clamp(mg.stress + e.stress, 0, 100);
+    // sélections jeunes des enfants devenus joueurs
+    for (const k of V.enfants) {
+      const p = RM.kidPlayer(W, k); if (!p || !p.jeune) continue;
+      const o = RM.ovr(p), cat = p.age <= 18 ? 'France U18' : p.age <= 20 ? 'France U20' : null;
+      if (cat && !(k.selections || []).includes(cat) && o >= (cat === 'France U18' ? 62 : 68) && RM.chance(0.08)) {
+        k.selections = (k.selections || []).concat([cat]); p.moral = clamp(p.moral + 8, 0, 100); p.rep = clamp((p.rep || 10) + 4, 0, 99);
+        k.lien = clamp(k.lien + 5, 0, 100); mg.famille = clamp(mg.famille + 4, 0, 100);
+        jr(W, `${k.prenom} est appelé en équipe de ${cat} !`);
+        RM.news(W, 'Presse locale', `${k.prenom} ${mg.nom} en ${cat}`, `Le fils du coach de ${RM.myClub(W).nom} est appelé chez les jeunes Bleus.`, 'presse');
+      }
+    }
+  };
+})(globalThis.RM);
+
+</script>
+<script>
+// La marque du club : le maillot (motif, couleurs, présentation d'une nouvelle tenue), les emplacements
+// de sponsors sur la tenue, la boutique (gammes de produits, prix, édition collector) et les avis.
+// Montants en k€ ; ce sont des réglages du jeu, pas des chiffres réels vérifiés.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  RM.MOTIFS = [['uni', 'Uni', 3], ['cerceaux', 'Cerceaux', 6], ['bandes', 'Bandes verticales', 4], ['moitie', 'Moitié-moitié', 5], ['chevron', 'Chevron', 7], ['epaules', 'Épaules contrastées', 4], ['diagonale', 'Écharpe diagonale', 6]];
+  // [clé, libellé, part du budget partenaires d'un emplacement, face]
+  RM.EMPLACEMENTS = [['poitrine', 'Poitrine', 0.26, 'avant'], ['epaules', 'Épaules', 0.025, 'avant'], ['manche_g', 'Manche gauche', 0.05, 'avant'], ['manche_d', 'Manche droite', 0.025, 'avant'], ['col', 'Col', 0.012, 'avant'],
+    ['dos_haut', 'Haut du dos', 0.08, 'dos'], ['dos_bas', 'Bas du dos', 0.03, 'dos'], ['short', 'Short', 0.06, 'avant']];
+  const TYPE_SLOT = { 'Maillot (poitrine)': 'poitrine', 'Maillot (dos)': 'dos_haut', 'Manches': 'manche_g', 'Short': 'short' };
+  const MARQUES = ['Nova Mutuelle', 'Pyrène Eaux', 'Atlas Bâtiment', 'Kéolia Voyages', 'Biscuiterie Ardoise', 'OptiVue', 'Terres d\'Oc', 'Helix Informatique', 'Sud Énergies', 'Bastide Automobiles', 'Alizé Assurances', 'Maison Carrère', 'Granit Banque', 'Vélia Santé', 'Côte Ouest Immobilier', 'Lune Rousse Brasserie', 'Orion Logistique', 'Sillon Agricole'];
+  // [clé, libellé, part des ventes de référence, coût de lancement k€, actif au départ, dépend du maillot]
+  RM.PRODUITS = [['dom', 'Maillot domicile', 0.30, 0, true, true], ['ext', 'Maillot extérieur', 0.14, 0, true, true], ['entr', 'Tenue d\'entraînement', 0.08, 0, true, true], ['echarpe', 'Écharpes et drapeaux', 0.10, 0, true, false], ['casquette', 'Casquettes et bonnets', 0.07, 0, true, false],
+    ['sweat', 'Sweats et doudounes', 0.12, 30, false, false], ['enfant', 'Gamme enfants (mascotte, mini-maillots)', 0.10, 25, false, false], ['ballon', 'Ballons dédicacés par les joueurs', 0.05, 10, false, false], ['ligne', 'Ligne « lifestyle » avec une marque locale', 0.10, 60, false, false]];
+  RM.PRIX = { bas: ['Prix doux', 0.85, 1.3], normal: ['Prix normal', 1, 1], haut: ['Prix élevé', 1.2, 0.75] };
+
+  const hex = (h) => { const n = parseInt(String(h || '#888888').slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  RM.colDist = (a, b) => { const x = hex(a), y = hex(b); return Math.sqrt((x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2) / 441.7; };
+  const lum = (h) => { const [r, g, b] = hex(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+
+  RM.marqueInit = (W) => {
+    if (W.my.marque) return W.my.marque;
+    const c = RM.myClub(W), motif = RM.MOTIFS[(c.id * 7) % RM.MOTIFS.length][0];
+    const blanc = lum(c.col) < 0.5 ? '#f4f4f4' : '#111111';
+    const M = W.my.marque = {
+      dom: { motif, c1: c.col, c2: c.col2 || blanc, c3: blanc, short: c.col2 || '#111111', bas: c.col },
+      ext: { motif: 'uni', c1: blanc, c2: c.col, c3: c.col, short: blanc, bas: blanc },
+      nouveaute: 0, lancement: null, collector: null, offres: [], offresMois: null,
+      produits: Object.fromEntries(RM.PRODUITS.map(([k, , , , on]) => [k, { actif: on, prix: 'normal' }])), hist: []
+    };
+    for (const s of W.my.sponsors) if (!s.slot && TYPE_SLOT[s.type] && !W.my.sponsors.some((x) => x.slot === TYPE_SLOT[s.type])) s.slot = TYPE_SLOT[s.type];
+    return M;
+  };
+  RM.slotSponsor = (W, slot) => W.my.sponsors.find((s) => s.slot === slot);
+  RM.nbSponsorsTenue = (W) => W.my.sponsors.filter((s) => s.slot).length;
+
+  // attrait d'une tenue (0-100) aux yeux des supporters
+  RM.attraitKit = (W, kit, ext) => {
+    const c = RM.myClub(W), M = RM.marqueInit(W);
+    const k = kit || M.dom;
+    let a = 55 + (RM.MOTIFS.find((m) => m[0] === k.motif) || [0, 0, 3])[2];
+    if (!ext) a -= RM.colDist(k.c1, c.col) * 45; // les supporters tiennent aux couleurs historiques
+    a += RM.colDist(k.c1, k.c2) > 0.3 ? 5 : -4; // un motif lisible
+    a += M.nouveaute || 0;
+    a -= Math.max(0, RM.nbSponsorsTenue(W) - 5) * 5; // trop de logos
+    return clamp(Math.round(a), 10, 98);
+  };
+  RM.avisKit = (W, kit) => {
+    const a = RM.attraitKit(W, kit), c = RM.myClub(W), k = kit || RM.marqueInit(W).dom;
+    const cap = RM.squad(W, W.my.club).filter((p) => !p.jeune).sort((x, y) => y.rep - x.rep)[0];
+    const n = RM.nbSponsorsTenue(W), libres = RM.EMPLACEMENTS.filter(([s]) => !RM.slotSponsor(W, s));
+    const valeur = libres.reduce((t, [, , part]) => t + RM.potPartenaires(W) * part, 0);
+    const out = [];
+    out.push(['Les supporters', a >= 75 ? 'Ils adorent : les précommandes s\'envolent.' : a >= 60 ? 'Ils aiment bien. Rien à redire.' : a >= 45 ? 'Avis partagés : « ce n\'est plus vraiment notre maillot ».' : 'Ils détestent. Une pétition circule déjà.', a]);
+    if (RM.colDist(k.c1, c.col) > 0.35) out.push(['Le groupe de supporters historique', `« Le ${c.court || c.nom}, ça se joue dans ses couleurs. » Changer la couleur principale coûte cher en affection.`, 30]);
+    if (cap) out.push([`${RM.nm(cap)} (capitaine)`, k.motif === 'cerceaux' || k.motif === 'chevron' ? '« Avec ce maillot, on a l\'air d\'une vraie équipe de combat. »' : k.motif === 'uni' ? '« Sobre et classe. Les anciens jouaient comme ça. »' : '« Pas mal. Tant qu\'il ne gratte pas sous les bras ! »', 60]);
+    out.push([RM.staffNom(W, 'ds') + ' (directeur sportif)', n > 5 ? `Il y a ${n} logos sur la tenue : c'est rentable, mais le maillot devient un panneau publicitaire et les ventes en pâtissent.` : libres.length ? `${libres.length} emplacements libres sur la tenue, soit environ ${RM.fk(Math.round(valeur))} par an à aller chercher.` : 'Tous les emplacements sont vendus.', n > 5 ? 35 : 65]);
+    return out;
+  };
+  RM.potPartenaires = (W) => { const c = RM.myClub(W); return (c.div === 2 ? 3500 + c.rep * 55 : 7000 + c.rep * 70) * (0.85 + W.my.fans / 200); };
+
+  // ---------- Offres de sponsors pour les emplacements libres (renouvelées chaque mois) ----------
+  RM.offresMaillot = (W) => {
+    const M = RM.marqueInit(W), mois = W.date.slice(0, 7);
+    if (M.offresMois === mois) return M.offres;
+    M.offresMois = mois; M.offres = [];
+    const pris = new Set(W.my.sponsors.map((s) => s.nom));
+    const libres = RM.EMPLACEMENTS.filter(([s]) => !RM.slotSponsor(W, s));
+    let id = 0;
+    for (const [slot, lib, part] of libres) {
+      const n = RM.rnd(1, slot === 'poitrine' ? 3 : 2);
+      for (let i = 0; i < n; i++) {
+        const nom = RM.pick(MARQUES.filter((m) => !pris.has(m))); if (!nom) break; pris.add(nom);
+        M.offres.push({ id: ++id, slot, lib, nom, montant: Math.round(RM.potPartenaires(W) * part * (0.75 + RM.R() * 0.45) / 5) * 5, duree: RM.rnd(1, 3) });
+      }
+    }
+    return M.offres;
+  };
+  RM.signerSponsor = (W, oid) => {
+    const M = RM.marqueInit(W), o = (M.offres || []).find((x) => x.id === oid);
+    if (!o) return 'Offre expirée.';
+    if (RM.slotSponsor(W, o.slot)) return 'Cet emplacement est déjà pris.';
+    W.my.sponsors.push({ nom: o.nom, type: 'Tenue : ' + o.lib.toLowerCase(), slot: o.slot, montant: o.montant, fin: W.season.year + o.duree, satisf: 65, events: RM.rnd(1, 2) });
+    M.offres = M.offres.filter((x) => x.slot !== o.slot);
+    return `${o.nom} s'affiche sur ${o.lib.toLowerCase() === 'short' ? 'le short' : 'l\'emplacement « ' + o.lib.toLowerCase() + ' »'} : ${RM.fk(o.montant)} par an pendant ${o.duree} saison${o.duree > 1 ? 's' : ''}.`;
+  };
+
+  // ---------- Nouvelle tenue ----------
+  RM.coutNouvelleTenue = 60;
+  RM.presenterTenue = (W, dom, ext) => {
+    const M = RM.marqueInit(W);
+    if (M.lancement === W.season.year) return 'Une nouvelle tenue a déjà été présentée cette saison.';
+    if (W.my.cash < RM.coutNouvelleTenue) return 'Trésorerie insuffisante.';
+    RM.depense(W, RM.coutNouvelleTenue);
+    M.dom = Object.assign({}, dom); M.ext = Object.assign({}, ext); M.lancement = W.season.year;
+    const a0 = RM.attraitKit(W, M.dom);
+    M.nouveaute = a0 >= 60 ? 15 : a0 >= 45 ? 8 : 2;
+    const a = RM.attraitKit(W, M.dom);
+    W.my.fans = clamp(W.my.fans + (a >= 70 ? 2 : a < 45 ? -2 : 0), 10, 99);
+    RM.news(W, 'Presse locale', `${RM.myClub(W).nom} dévoile sa nouvelle tenue`, a >= 70 ? 'Les supporters sont conquis, les premières séries sont déjà en rupture.' : a >= 50 ? 'Accueil correct chez les supporters.' : 'Les supporters grincent des dents sur les réseaux.', 'club');
+    return `Nouvelle tenue présentée (${RM.fk(RM.coutNouvelleTenue)}). Attrait auprès des supporters : ${a}/100.`;
+  };
+
+  // ---------- Boutique ----------
+  RM.lancerProduit = (W, key) => {
+    const M = RM.marqueInit(W), P = RM.PRODUITS.find((x) => x[0] === key);
+    if (!P) return 'Produit inconnu.';
+    if (M.produits[key].actif) return 'Déjà en vente.';
+    if (W.my.cash < P[3]) return 'Trésorerie insuffisante.';
+    RM.depense(W, P[3]); M.produits[key].actif = true;
+    if (key === 'ballon') for (const p of RM.squad(W, W.my.club).sort((a, b) => b.rep - a.rep).slice(0, 5)) p.fatigue = clamp(p.fatigue + 2, 0, 100);
+    return `${P[1]} : gamme lancée (${RM.fk(P[3])}).`;
+  };
+  RM.arreterProduit = (W, key) => { const M = RM.marqueInit(W); M.produits[key].actif = false; return 'Gamme retirée de la vente.'; };
+  RM.setPrix = (W, key, prix) => { RM.marqueInit(W).produits[key].prix = prix; };
+  RM.coutCollector = 45;
+  RM.lancerCollector = (W) => {
+    const M = RM.marqueInit(W);
+    if (M.collector && M.collector.saison === W.season.year) return 'Un maillot collector est déjà sorti cette saison.';
+    if (W.my.cash < RM.coutCollector) return 'Trésorerie insuffisante.';
+    RM.depense(W, RM.coutCollector); M.collector = { saison: W.season.year, fin: RM.addDays(W.date, 90) };
+    RM.news(W, 'Presse locale', `Un maillot collector pour ${RM.myClub(W).nom}`, 'Une édition limitée, numérotée, en vente pendant trois mois.', 'club');
+    return `Maillot collector lancé (${RM.fk(RM.coutCollector)}) : trois mois de ventes renforcées.`;
+  };
+  // ventes du mois, nettes du coût des produits (k€), par gamme
+  RM.ventesBoutique = (W) => {
+    const M = RM.marqueInit(W), c = RM.myClub(W);
+    const base = (W.my.fans * 1.1 + c.rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) * (W.date.slice(5, 7) === '01' ? 1.8 : 1) / 0.69;
+    const star = RM.squad(W, W.my.club).filter((p) => !p.jeune).reduce((m, p) => Math.max(m, p.rep || 0), 0);
+    const kitFx = 0.6 + RM.attraitKit(W, M.dom) / 150, starFx = 0.9 + star / 500;
+    const out = {};
+    for (const [k, , part, , , maillot] of RM.PRODUITS) {
+      const st = M.produits[k]; if (!st || !st.actif) continue;
+      const [, px, vol] = RM.PRIX[st.prix] || RM.PRIX.normal;
+      let v = base * part * vol * (px - 0.6) / 0.4;
+      if (maillot) v *= kitFx * starFx;
+      if (k === 'ext') v *= 0.6 + RM.attraitKit(W, M.ext, true) / 150;
+      out[k] = v;
+    }
+    if (M.collector && W.date <= M.collector.fin) out.collector = base * 0.18 * kitFx * starFx;
+    return out;
+  };
+  RM.boutiqueMois = (W) => {
+    const v = RM.ventesBoutique(W), M = RM.marqueInit(W), t = RM.sum(Object.values(v));
+    // les prix agissent un peu sur la ferveur, la nouveauté s'use
+    const nb = RM.PRODUITS.filter(([k]) => M.produits[k].actif);
+    const doux = nb.filter(([k]) => M.produits[k].prix === 'bas').length, chers = nb.filter(([k]) => M.produits[k].prix === 'haut').length;
+    W.my.fans = clamp(W.my.fans + (doux - chers) * 0.03 - Math.max(0, RM.nbSponsorsTenue(W) - 6) * 0.1, 10, 99);
+    M.nouveaute = Math.round((M.nouveaute || 0) * 0.85 * 10) / 10;
+    M.hist.push([W.date.slice(0, 7), Math.round(t)]); if (M.hist.length > 24) M.hist.shift();
+    return t;
+  };
+  RM.boutiqueAnnuelle = (W) => RM.sum(Object.values(RM.ventesBoutique(W))) * 12.8;
+})(globalThis.RM);
+
+</script>
+<script>
+// Communication du club : abonnés sur les réseaux, médias du club (community manager, web-TV, podcast,
+// série documentaire) et collaborations avec des créateurs de contenu.
+// Les audiences sont des niveaux de jeu, pas des chiffres réels. Montants en k€.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  // [clé, nom, ce qu'il fait, audience 1-5, ton, prix k€, fiabilité 0-1]
+  RM.INFLUENCEURS = [
+    ['rot', 'Rugby\'O\'Top', 'Actu du rugby en vidéo, ton décalé, très suivi par les passionnés', 4, 'passion', 8, 0.95],
+    ['ovaletv', 'Le Ballon Ovale TV', 'Vulgarise les règles et la tactique pour le grand public', 3, 'pedago', 6, 0.95],
+    ['melee', 'Mêlée Gourmande', 'Cuisine et troisième mi-temps avec les joueurs', 3, 'lifestyle', 5, 0.9],
+    ['tonton', 'Tonton Supporter', 'Humour de tribune, vidéos de supporters', 4, 'humour', 7, 0.75],
+    ['chloefit', 'Chloé Fit', 'Sport, entraînement et nutrition, public jeune', 5, 'fitness', 12, 0.85],
+    ['piliers', 'Le Vlog des Piliers', 'Deux anciens joueurs, défis absurdes et coulisses', 3, 'humour', 4, 0.7],
+    ['gamer', 'Pixel Rugby', 'Streamer jeux vidéo, touche un public qui ne connaît pas le rugby', 5, 'gaming', 10, 0.8],
+    ['plume', 'La Plume du Terrain', 'Analyses longues et sérieuses, lu par les connaisseurs', 2, 'analyse', 3, 1]
+  ];
+  // formats de vidéo : [clé, libellé, joueurs mobilisés, effet fatigue, multiplicateur d'impact, affinités de ton]
+  RM.FORMATS = [
+    ['coulisses', 'Coulisses d\'un entraînement', 0, 0, 1, ['passion', 'pedago', 'analyse']],
+    ['defi', 'Défi avec trois joueurs', 3, 4, 1.25, ['humour', 'fitness', 'gaming']],
+    ['interview', 'Interview d\'un cadre', 1, 1, 0.9, ['passion', 'analyse', 'pedago']],
+    ['jourdematch', 'Un jour de match au stade', 0, 0, 1.15, ['passion', 'humour', 'lifestyle']],
+    ['cuisine', 'Repas d\'équipe filmé', 4, 1, 1, ['lifestyle', 'humour']]
+  ];
+  // médias du club : [clé, libellé, coût de lancement, coût par mois, abonnés gagnés par semaine (k), autre effet]
+  RM.MEDIAS_CLUB = [
+    ['cm', 'Community manager à plein temps', 0, 5, 1.6, 'Publications quotidiennes, réponses aux supporters.'],
+    ['webtv', 'Web-TV du club (résumés, coulisses)', 25, 8, 2.4, 'Les partenaires apprécient leur visibilité (+ satisfaction).'],
+    ['podcast', 'Podcast hebdomadaire', 5, 2, 0.6, 'Un joueur invité chaque semaine : bon pour l\'image.'],
+    ['docu', 'Série documentaire « Au cœur du vestiaire »', 140, 0, 0, 'Énorme coup de projecteur, mais les caméras pèsent sur le groupe pendant 8 semaines.']
+  ];
+  RM.comInit = (W) => {
+    if (W.my.com) return W.my.com;
+    const c = RM.myClub(W);
+    W.my.com = { abonnes: Math.round(40 + c.rep * 2.2 + W.my.fans * 1.5), medias: { cm: false, webtv: false, podcast: false }, docu: null, collabs: [], hist: [], dernier: {} };
+    return W.my.com;
+  };
+  const tierTxt = ['', 'Petite', 'Moyenne', 'Bonne', 'Forte', 'Très forte'];
+  RM.audienceTxt = (n) => tierTxt[n] || '';
+  // impact attendu d'une collaboration (pour l'affichage)
+  RM.impactCollab = (W, ik, fk) => {
+    const I = RM.INFLUENCEURS.find((x) => x[0] === ik), F = RM.FORMATS.find((x) => x[0] === fk);
+    if (!I || !F) return null;
+    const aff = F[5].includes(I[4]) ? 1.3 : 0.85;
+    const deja = RM.comInit(W).collabs.filter((c) => c.ik === ik && RM.addDays(c.date, 120) > W.date).length; // un public déjà touché réagit moins
+    // trop de vidéos lassent : chaque vidéo des 60 derniers jours réduit l'effet de la suivante
+    const recentes = RM.comInit(W).collabs.filter((c) => RM.addDays(c.date, 60) > W.date).length;
+    const k = I[3] * F[4] * aff * (deja ? 0.55 : 1) / (1 + 0.35 * recentes);
+    return { abonnes: Math.round(k * 9), fans: Math.round(k * 0.12 * 10) / 10, image: Math.round(k * 0.25 * 10) / 10, risque: Math.round((1 - I[6]) * (F[2] ? 1.3 : 0.8) * 100), cout: I[5], aff: aff > 1, joueurs: F[2], fat: F[3] };
+  };
+  RM.collab = (W, ik, fk, pids) => {
+    const C = RM.comInit(W), I = RM.INFLUENCEURS.find((x) => x[0] === ik), F = RM.FORMATS.find((x) => x[0] === fk), e = RM.impactCollab(W, ik, fk);
+    if (!e) return 'Collaboration impossible.';
+    if (C.collabs.some((c) => RM.addDays(c.date, 7) > W.date)) return 'Une vidéo par semaine au plus : le groupe a besoin de calme.';
+    if (W.my.cash < e.cout) return 'Trésorerie insuffisante.';
+    RM.depense(W, e.cout);
+    const sq = RM.squad(W, W.my.club).filter((p) => !p.jeune && RM.dispo(p));
+    const joueurs = (pids && pids.length ? pids.map((id) => W.players[id]).filter(Boolean) : sq.sort((a, b) => b.rep - a.rep).slice(0, e.joueurs)).slice(0, e.joueurs);
+    for (const p of joueurs) { p.fatigue = clamp(p.fatigue + e.fat, 0, 100); p.rep = clamp((p.rep || 20) + 1, 0, 99); p.moral = clamp(p.moral + 2, 0, 100); }
+    const starFx = joueurs.length ? 1 + joueurs.reduce((s, p) => s + (p.rep || 20), 0) / joueurs.length / 200 : 1;
+    const flop = RM.chance(e.risque / 100);
+    let t;
+    if (flop) {
+      C.abonnes += Math.round(e.abonnes * 0.3); if (W.my.media) W.my.media.image = clamp(W.my.media.image - 3, 0, 100); W.my.fans = clamp(W.my.fans - 0.5, 10, 99);
+      t = `La vidéo de ${I[1]} fait polémique : une blague passe mal auprès des supporters. Image −3.`;
+      RM.news(W, 'Réseaux sociaux', `Polémique après une vidéo tournée à ${RM.myClub(W).ville}`, `La collaboration du club avec ${I[1]} ne passe pas auprès de tous les supporters.`, 'club');
+    } else {
+      const ab = Math.round(e.abonnes * starFx * (0.8 + RM.R() * 0.4));
+      C.abonnes += ab; W.my.fans = clamp(W.my.fans + e.fans, 10, 99);
+      if (W.my.media) W.my.media.image = clamp(W.my.media.image + e.image, 0, 100);
+      for (const s of W.my.sponsors) s.satisf = clamp(s.satisf + 1, 0, 100);
+      const viral = RM.chance(0.06 * I[3] / 3);
+      if (viral) { C.abonnes += ab * 2; W.my.fans = clamp(W.my.fans + 1.5, 10, 99); }
+      t = `${I[1]} publie « ${F[1]} »${joueurs.length ? ' avec ' + joueurs.map((p) => RM.nm(p)).join(', ') : ''} : +${ab * (viral ? 3 : 1)} k abonnés${viral ? ' (la vidéo fait le buzz !)' : ''}, ferveur +${e.fans}.`;
+      RM.news(W, 'Réseaux sociaux', `${I[1]} s'invite chez ${RM.myClub(W).nom}`, `La vidéo « ${F[1]} » ${viral ? 'cartonne sur les réseaux' : 'est bien accueillie'}.`, 'club');
+    }
+    C.collabs.unshift({ ik, fk, date: W.date, flop, txt: t }); if (C.collabs.length > 30) C.collabs.length = 30;
+    return t;
+  };
+  RM.setMediaClub = (W, k, on) => {
+    const C = RM.comInit(W), M = RM.MEDIAS_CLUB.find((x) => x[0] === k); if (!M) return '';
+    if (k === 'docu') {
+      if (C.docu && C.docu.saison === W.season.year) return 'Une série documentaire est déjà tournée cette saison.';
+      if (W.my.cash < M[2]) return 'Trésorerie insuffisante.';
+      RM.depense(W, M[2]); C.docu = { saison: W.season.year, fin: RM.addDays(W.date, 56) };
+      RM.news(W, 'Presse nationale', `Une série documentaire sur ${RM.myClub(W).nom}`, 'Les caméras suivront le vestiaire pendant deux mois.', 'club');
+      return `Tournage lancé pour 8 semaines (${RM.fk(M[2])}). Énorme visibilité, mais un peu de pression sur le groupe.`;
+    }
+    if (on && !C.medias[k]) { if (W.my.cash < M[2]) return 'Trésorerie insuffisante.'; if (M[2]) RM.depense(W, M[2]); }
+    C.medias[k] = !!on;
+    return on ? `${M[1]} : c'est parti.` : `${M[1]} : arrêté.`;
+  };
+  // chaque semaine : abonnés, effets des médias du club, coût mensuel lissé
+  RM.comWeekly = (W) => {
+    const C = RM.comInit(W), c = RM.myClub(W);
+    let gain = 0.25 + c.rep / 200;
+    for (const [k, , , mois, ab] of RM.MEDIAS_CLUB) if (C.medias[k]) { gain += ab; RM.depense(W, mois / 4.33); }
+    if (C.medias.webtv) for (const s of W.my.sponsors) s.satisf = clamp(s.satisf + 0.3, 0, 100);
+    if (C.medias.podcast && W.my.media) W.my.media.image = clamp(W.my.media.image + 0.2, 0, 100);
+    if (C.docu && W.date <= C.docu.fin) {
+      gain += 9; W.my.fans = clamp(W.my.fans + 0.25, 10, 99);
+      for (const p of RM.squad(W, W.my.club)) p.moral = clamp(p.moral - 0.4, 0, 100);
+      if (RM.chance(0.08)) { W.my.cohesion = clamp(W.my.cohesion - 2, 0, 100); RM.news(W, 'Réseaux sociaux', 'Une scène de vestiaire fait parler', 'Un extrait de la série documentaire montre une engueulade entre cadres.', 'club'); }
+    }
+    C.abonnes = Math.round((C.abonnes + gain) * 10) / 10;
+    C.hist.push([W.date, Math.round(C.abonnes)]); if (C.hist.length > 60) C.hist.shift();
+  };
+  const wk0 = RM.weeklyPlus;
+  RM.weeklyPlus = (W) => { wk0(W); RM.comWeekly(W); };
+  // les abonnés font un peu monter la valeur des partenariats et les ventes de la boutique
+  RM.comBonus = (W) => Math.min(0.12, (RM.comInit(W).abonnes - 150) / 3000);
+  if (RM.potPartenaires) { const pp = RM.potPartenaires; RM.potPartenaires = (W) => pp(W) * (1 + Math.max(0, RM.comBonus(W))); }
+  if (RM.ventesBoutique) { const vb = RM.ventesBoutique; RM.ventesBoutique = (W) => { const v = vb(W), f = 1 + RM.comBonus(W); for (const k in v) v[k] *= f; return v; }; }
+
+  // conseil de l'assistant
+  const extra0 = RM.conseilsExtra;
+  RM.conseilsExtra = (W, add) => {
+    if (extra0) extra0(W, add);
+    const C = RM.comInit(W);
+    if (!C.collabs.length && W.season.phase !== 'intersaison') add(3, 'video', 'Fais parler du club sur les réseaux', 'Une vidéo avec un créateur de contenu (par exemple Rugby\'O\'Top) fait gagner des abonnés et un peu de ferveur.', ['Communication', 'com']);
+    const V = W.my.vie;
+    if (V) for (const k of V.enfants) { const p = RM.kidPlayer(W, k); if (!p && k.age >= 15 && k.etape !== 'autre' && k.etape !== 'ailleurs') { add(2, 'family', `${k.prenom} a l'âge d'entrer au centre de formation`, 'C\'est toi qui décides. Il peut aussi rester au club amateur.', ['Vie privée', 'vie']); break; } }
+    if (W.my.manager.argent != null && W.my.manager.argent < 0) add(2, 'euro', 'Ton compte personnel est à découvert', 'Baisse ton train de vie dans Vie privée.', ['Vie privée', 'vie']);
+    const M = W.my.marque;
+    if (M && RM.EMPLACEMENTS.some(([s]) => !RM.slotSponsor(W, s)) && RM.nbSponsorsTenue(W) < 5) add(3, 'tshirt', 'Des emplacements libres sur le maillot', 'Des partenaires sont prêts à payer pour y apparaître.', ['Sponsors de la tenue', 'marque']);
+  };
+})(globalThis.RM);
 
 </script>
 <script>
@@ -4622,6 +5154,234 @@ window.PHOTOS = {};
 
 </script>
 <script>
+// Assistant et délégations : le « bras droit » qui lit tout le club et dit quoi faire,
+// et les tâches que l'on confie au staff (sa qualité dépend de son niveau sur 20).
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  const PN = ['Conquête', 'Mouvement', 'Jeu au pied', 'Au large', 'Bunker', 'Anti-pied'];
+
+  // dépense payée tout de suite, rangée au bilan du mois dans « Formations du staff, cohésion, famille »
+  RM.depense = (W, k) => { W.my.cash -= k; W.my.mc.divers = (W.my.mc.divers || 0) + k; };
+
+  // ---------- Délégations ----------
+  // [clé, rôle du staff qui s'en charge, libellé, ce qu'il fait]
+  RM.DELEGATIONS = [
+    ['tactique', 'adjoint', 'Plan de jeu de chaque match', 'Choisit le plan selon l\'adversaire et ton effectif. Un adjoint de haut niveau lit mieux l\'adversaire ; un adjoint moyen se trompe plus souvent.'],
+    ['compo', 'adjoint', 'Composition de chaque match', 'Aligne le meilleur XV du moment en tenant compte de la forme, de la fatigue et des blessures.'],
+    ['scouts', 'recrut', 'Missions des recruteurs', 'Envoie les recruteurs libres observer les postes où l\'effectif est le plus faible.'],
+    ['contrats', 'ds', 'Prolongations de contrats', 'Prolonge les joueurs utiles au juste prix et laisse partir les autres.'],
+    ['staff', 'ds', 'Formation du staff', 'Envoie en formation, à tour de rôle, les membres du staff les moins bien notés (si la trésorerie le permet).']
+  ];
+  const deleg = (W) => (W.my.delegue = W.my.delegue || { contrats: false });
+  RM.delegue = (W, k) => !!deleg(W)[k];
+  RM.setDelegue = (W, k, on) => { deleg(W)[k] = !!on; };
+  const niv = (W, role) => { const s = RM.staff(W, role); return s ? s.niv : 4; };
+
+  // force relative de mon effectif : vitesse des trois-quarts et puissance du pack (0 = le meilleur du championnat, 1 = le moins bon)
+  RM.profilEffectif = (W) => {
+    const top = (ps, f, n) => ps.map(f).sort((a, b) => b - a).slice(0, n);
+    const avg = (l) => l.length ? l.reduce((s, x) => s + x, 0) / l.length : 10;
+    const me = RM.myClub(W), clubs = W.clubs.filter((c) => c.div === me.div);
+    const val = clubs.map((c) => {
+      const sq = RM.squad(W, c.id).filter((p) => !p.jeune);
+      return { id: c.id, pace: avg(top(sq.filter((p) => ['AI', 'AR', 'CE'].includes(p.poste)), (p) => p.a.vit + p.a.croch * 0.5, 5)),
+        pack: avg(top(sq.filter((p) => RugbyEngine.AVANTS.includes(p.poste)), (p) => p.a.puis + p.a.force + p.a.melee * 0.5, 8)) };
+    });
+    const m = val.find((v) => v.id === me.id) || { pace: 10, pack: 10 };
+    const rk = (k) => val.filter((v) => v[k] > m[k]).length / Math.max(1, val.length - 1);
+    return { pace: rk('pace'), pack: rk('pack') };
+  };
+  // plan conseillé contre un adversaire (plan habituel connu ou non). bruit : plus le staff est faible, plus il se trompe
+  RM.planConseille = (W, oppPlan, bruit) => {
+    const f = RM.profilEffectif(W);
+    const bonus = { 'Mouvement': (0.5 - f.pace) * 16, 'Au large': (0.5 - f.pace) * 12, 'Conquête': (0.5 - f.pack) * 12, 'Bunker': (0.5 - f.pack) * 10, 'Jeu au pied': 0, 'Anti-pied': 0 };
+    const notes = PN.map((x) => [x, (oppPlan ? RM.planVs(x, oppPlan) : 55) + bonus[x]]);
+    const brut = notes.slice().sort((a, b) => b[1] - a[1]);
+    const choix = bruit ? notes.map(([x, v]) => [x, v + RM.gauss(bruit)]).sort((a, b) => b[1] - a[1])[0][0] : brut[0][0];
+    return { choix, meilleur: brut[0][0], notes: Object.fromEntries(notes), profil: f };
+  };
+  RM.planHabituel = (W, clubId) => { const c = RM.club(W, clubId); return c && c.plan && RugbyEngine.PRESETS[c.plan] ? c.plan : null; };
+  // appliquée une fois par match, le jour J (écran d'avant-match ou simulation)
+  RM.delegationAvantMatch = (W, fx) => {
+    if (!fx || W.my.delegFx === fx.id) return null;
+    W.my.delegFx = fx.id;
+    const out = {};
+    if (RM.delegue(W, 'tactique')) {
+      const adv = fx.h === W.my.club ? fx.a : fx.h, opp = RM.planHabituel(W, adv);
+      const r = RM.planConseille(W, opp, (20 - niv(W, 'adjoint')) * 0.9);
+      if (W.my.planNom !== r.choix) { W.my.maitrise = clamp((W.my.maitrise || 50) - 3, 0, 100); }
+      W.my.plan = Object.assign({}, RugbyEngine.PRESETS[r.choix]); W.my.planNom = r.choix;
+      out.plan = r.choix; out.opp = opp;
+      W.my.dernierChoixAdjoint = { fx: fx.id, plan: r.choix, opp, bon: r.choix === r.meilleur };
+    }
+    if (RM.delegue(W, 'compo')) { W.my.lineup = RM.autoLineup(W, W.my.club, null); out.compo = true; }
+    return out;
+  };
+  const prep0 = RM.prepareMatch;
+  RM.prepareMatch = (W, fx, live) => {
+    if (fx.h === W.my.club || fx.a === W.my.club) RM.delegationAvantMatch(W, fx);
+    return prep0(W, fx, live);
+  };
+
+  // ---------- Formation du staff ----------
+  RM.coutFormationStaff = (s) => 15 + s.niv * 4;
+  RM.formerStaff = (W, sid) => {
+    const s = W.my.staff.find((x) => x.id === sid);
+    if (!s) return 'Membre du staff introuvable.';
+    if (s.formation) return `${s.nom} est déjà en formation.`;
+    if (s.niv >= 20) return `${s.nom} est déjà au sommet (20/20).`;
+    const cout = RM.coutFormationStaff(s);
+    if (W.my.cash < cout) return 'Trésorerie insuffisante.';
+    RM.depense(W, cout);
+    s.formation = { fin: RM.addDays(W.date, 42), cout };
+    return `${s.nom} part en formation pour 6 semaines (${RM.fk(cout)}). Il reviendra avec un niveau de plus.`;
+  };
+  const finFormations = (W) => {
+    for (const s of W.my.staff) if (s.formation && W.date >= s.formation.fin) {
+      s.formation = null; s.niv = clamp(s.niv + 1, 1, 20); s.salaire = Math.round(s.salaire * 1.05); s.rep = clamp(s.rep + 2, 0, 99);
+      RM.mail(W, 'Staff', s.nom, 'Retour de formation', `Je reviens de formation, plein d'idées. Mon niveau passe à <b>${s.niv}/20</b>. Mon salaire est revu à ${RM.fk(s.salaire)} par an.`);
+    }
+  };
+  // le poste le plus faible de l'effectif (moyenne des deux meilleurs à chaque poste)
+  RM.posteFaible = (W) => {
+    const sq = RM.squad(W, W.my.club).filter((p) => !p.jeune);
+    let best = null, bv = 1e9;
+    for (const k of Object.keys(RM.POSTES)) {
+      const n = sq.map((p) => RM.ovrSlot(p, k)).sort((a, b) => b - a).slice(0, 2);
+      const v = n.length ? n.reduce((s, x) => s + x, 0) / n.length : 0;
+      if (v < bv) { bv = v; best = k; }
+    }
+    return best;
+  };
+  RM.assistantJour = (W) => {
+    finFormations(W);
+    if (RM.delegue(W, 'scouts')) {
+      const libres = (W.my.scouts || []).filter((s) => !s.mission);
+      if (libres.length) { const poste = RM.posteFaible(W); for (const s of libres) RM.startMission(W, s.id, 'poste', poste); }
+    }
+    if (RM.delegue(W, 'staff') && W.date.slice(8) === '01' && W.my.cash > 400) {
+      const cand = W.my.staff.filter((s) => !s.formation && s.niv < 20).sort((a, b) => a.niv - b.niv)[0];
+      if (cand && !W.my.staff.some((s) => s.formation)) RM.formerStaff(W, cand.id);
+    }
+  };
+  const day0 = RM.dayStart;
+  RM.dayStart = (W) => { day0(W); RM.assistantJour(W); };
+
+  // ---------- Sortie d'équipe (cohésion) ----------
+  RM.coutSortie = 25;
+  RM.sortieEquipe = (W) => {
+    if (W.my.derniereSortie && RM.addDays(W.my.derniereSortie, 30) > W.date) return 'Une sortie d\'équipe a déjà eu lieu ce mois-ci.';
+    if (W.my.cash < RM.coutSortie) return 'Trésorerie insuffisante.';
+    RM.depense(W, RM.coutSortie); W.my.derniereSortie = W.date;
+    W.my.cohesion = clamp(W.my.cohesion + 5, 0, 100);
+    for (const p of RM.squad(W, W.my.club)) p.moral = clamp(p.moral + 3, 0, 100);
+    return 'Journée de cohésion organisée (rafting et repas au bord de l\'eau) : cohésion +5, moral de tout le groupe +3.';
+  };
+
+  // ---------- Conseils ----------
+  // chaque conseil : { p: 1 urgent | 2 important | 3 utile, ic, titre, texte, go: [libellé, écran], act: [libellé, code] }
+  RM.conseils = (W) => {
+    const L = [], my = W.my, sq = RM.squad(W, W.my.club).filter((p) => !p.jeune);
+    const add = (p, ic, titre, texte, go, act) => L.push({ p, ic, titre, texte, go, act });
+    const act = W.inbox.filter((m) => m.actions && m.actions.length && !m.fait);
+    if (act.length) add(1, 'inbox', `${act.length} décision${act.length > 1 ? 's' : ''} t'attend${act.length > 1 ? 'ent' : ''}`, `La plus ancienne : « ${act[act.length - 1].titre} ». Sans réponse, le joueur ou le partenaire concerné le prend mal.`, ['Ouvrir les messages', 'inbox']);
+    if (RM.masse(W) > RM.capOf(W)) add(1, 'euro', 'Tu dépasses le plafond salarial', `${RM.fk(RM.masse(W))} pour ${RM.fk(RM.capOf(W))} autorisés. La ligue sanctionne : vends ou prête un joueur bien payé et peu utilisé.`, ['Voir l\'effectif', 'effectif']);
+    if (my.cash < 0) add(1, 'euro', 'La trésorerie est dans le rouge', 'Le président va s\'inquiéter. Vends un joueur, relève un peu le prix des places ou signe un partenaire.', ['Voir les finances', 'finances']);
+    const vac = RM.STAFF_ROLES.filter(([k]) => !RM.staff(W, k));
+    if (vac.length) add(1, 'brief', `Poste vacant au staff : ${RM.STAFF_LIB[vac[0][0]].toLowerCase()}`, 'Un poste vide, c\'est un effet en moins sur le jeu. Recrute quelqu\'un, même moyen.', ['Ouvrir le staff', 'staff']);
+    const nx = RM.nextMyFixture(W);
+    if (nx) {
+      const adv = nx.h === W.my.club ? nx.a : nx.h, opp = RM.planHabituel(W, adv), c = RM.club(W, adv);
+      const L1 = RM.myLineup(W), bless = L1.slice(1, 16).filter((id) => id && !RM.dispo(W.players[id]));
+      if (bless.length) add(1, 'cross', 'Un joueur indisponible est dans ton XV', 'Change la composition avant le match (ou confie-la à ton adjoint).', ['Composition', 'equipe']);
+      if (!RM.delegue(W, 'tactique') && opp) {
+        const r = RM.planConseille(W, opp, 0), cur = RM.myPlanName(W);
+        if (r.meilleur !== cur && r.notes[r.meilleur] - r.notes[cur] >= 8) add(2, 'whistle', `Prochain match : ${c.nom} joue d'habitude « ${opp} »`, `Ton plan « ${cur} » est mal armé contre ça. « ${r.meilleur} » donne de meilleures chances (environ ${Math.round(r.notes[r.meilleur] - r.notes[cur])} points de % de victoire en plus, à niveau égal).`, ['Changer de plan', 'equipe'], [`Passer en « ${r.meilleur} »`, `setPlan(${JSON.stringify(r.meilleur)})`]);
+      }
+      if (!my.prepAdvDone && RM.staff(W, 'video')) add(3, 'film', 'Prépare l\'adversaire avec l\'analyste vidéo', `Une séance sur ${c.nom} donne un petit bonus mental le jour du match.`, ['Entraînement', 'entrainement']);
+    }
+    const tired = sq.filter((p) => p.fatigue > 70);
+    if (tired.length >= 3) add(2, 'bolt', `${tired.length} joueurs très fatigués`, 'Allège l\'entraînement de la semaine ou fais tourner l\'effectif : la fatigue fait grimper les blessures.', ['Entraînement', 'entrainement']);
+    const moral = sq.length ? sq.reduce((s, p) => s + p.moral, 0) / sq.length : 60;
+    if (my.cohesion < 45 || moral < 52) add(2, 'heart', 'L\'ambiance du vestiaire se dégrade', `Cohésion ${Math.round(my.cohesion)}/100, moral moyen ${Math.round(moral)}. Une journée de cohésion (${RM.fk(RM.coutSortie)}) ou des entretiens individuels peuvent relancer le groupe.`, ['Vestiaire', 'vestiaire'], [`Organiser une journée de cohésion (${RM.fk(RM.coutSortie)})`, 'assistantAct("sortie")']);
+    const tristes = sq.filter((p) => p.moral < 40).sort((a, b) => a.moral - b.moral);
+    if (tristes.length) add(2, 'users', `${RM.nm(tristes[0])} n'a pas le moral`, `${tristes.length > 1 ? tristes.length + ' joueurs sont' : 'Il est'} au plus bas. Parle-lui (onglet Gestion de sa fiche) : un joueur triste joue moins bien et peut demander à partir.`, ['Voir sa fiche', 'joueur:' + tristes[0].id]);
+    const libres = (my.scouts || []).filter((s) => !s.mission);
+    if (libres.length && !RM.delegue(W, 'scouts')) add(3, 'globe', `${libres.length} recruteur${libres.length > 1 ? 's' : ''} sans mission`, `Ton poste le plus faible est ${RM.POSTES[RM.posteFaible(W)].toLowerCase()}. Envoie-les l'observer, ou confie les missions au responsable du recrutement.`, ['Recrutement', 'recrutement'], ['Confier les missions', 'assistantAct("deleg","scouts")']);
+    const faible = W.my.staff.filter((s) => s.niv <= 7 && ['adjoint', 'avants', 'arrieres', 'defense', 'physique'].includes(s.role));
+    if (faible.length) add(3, 'brief', `${RM.STAFF_LIB[faible[0].role]} un peu juste (${faible[0].niv}/20)`, 'Envoie-le en formation (6 semaines, +1 niveau) ou cherche mieux sur le marché.', ['Ouvrir le staff', 'staff']);
+    if (!my.aboVendus && W.date < W.season.year + '-08-01') add(2, 'ticket', 'Fixe le prix des abonnements', 'La campagne se termine le 1er août : trop cher, le stade sonne creux ; pas assez, tu perds de l\'argent.', ['Billetterie', 'billetterie']);
+    if (my.board && my.board.confiance < 35) add(1, 'crown', 'Le président perd patience', `Confiance ${my.board.confiance}/100. Des résultats rapides, ou au moins un bon parcours en coupe, sont attendus.`, ['Président', 'president']);
+    if (RM.conseilsExtra) RM.conseilsExtra(W, add);
+    return L.sort((a, b) => a.p - b.p);
+  };
+
+  // ---------- Réponses aux questions rapides ----------
+  RM.assistantSujets = [['faire', 'Qu\'est-ce que je fais maintenant ?'], ['match', 'Comment aborder le prochain match ?'], ['vestiaire', 'Comment va le vestiaire ?'], ['finances', 'Où en sont les finances ?'], ['recrutement', 'Où dois-je recruter ?'], ['deleguer', 'Que puis-je confier au staff ?']];
+  RM.assistantRepond = (W, k) => {
+    const sq = RM.squad(W, W.my.club).filter((p) => !p.jeune), my = W.my;
+    if (k === 'faire') {
+      const c = RM.conseils(W).slice(0, 3);
+      return c.length ? 'Dans l\'ordre, je ferais ceci :<br>' + c.map((x, i) => `${i + 1}. <b>${x.titre}</b> : ${x.texte}`).join('<br>') : 'Rien d\'urgent. Tu peux avancer dans le calendrier.';
+    }
+    if (k === 'match') {
+      const nx = RM.nextMyFixture(W); if (!nx) return 'Pas de match prévu pour l\'instant.';
+      const adv = nx.h === W.my.club ? nx.a : nx.h, c = RM.club(W, adv), opp = RM.planHabituel(W, adv), r = RM.planConseille(W, opp, 0), cur = RM.myPlanName(W);
+      const f = r.profil, txt = (x) => x < 0.34 ? 'parmi les meilleurs' : x > 0.66 ? 'en dessous de la moyenne' : 'dans la moyenne';
+      return `Prochain match : <b>${esc2(c.nom)}</b> ${nx.h === W.my.club ? 'à domicile' : 'à l\'extérieur'}, le ${RM.fdate(nx.date)}.<br>` +
+        (opp ? `Ils jouent d'habitude « ${opp} ». ` : 'On ne connaît pas encore bien leur façon de jouer. ') +
+        `Ton pack est ${txt(f.pack)} du championnat, tes trois-quarts ${txt(f.pace)} en vitesse.<br>Mon conseil : <b>« ${r.meilleur} »</b>${r.meilleur === cur ? ', c\'est déjà ton plan.' : ` (ton plan actuel : « ${cur} »).`}` +
+        (RM.delegue(W, 'tactique') ? '<br>C\'est ton adjoint qui choisira le plan le jour du match.' : '');
+    }
+    if (k === 'vestiaire') {
+      const moral = sq.length ? Math.round(sq.reduce((s, p) => s + p.moral, 0) / sq.length) : 0;
+      const tristes = sq.filter((p) => p.moral < 45).sort((a, b) => a.moral - b.moral).slice(0, 3);
+      return `Cohésion <b>${Math.round(my.cohesion)}/100</b>, moral moyen <b>${moral}/100</b>. ` + (tristes.length ? `À surveiller : ${tristes.map((p) => esc2(RM.nm(p))).join(', ')}. Un entretien individuel peut les relancer.` : 'Personne n\'est vraiment au plus bas.') + (my.cohesion < 50 ? ' Une journée de cohésion ferait du bien au groupe.' : '');
+    }
+    if (k === 'finances') {
+      const m = (my.mois || []).slice(-3), net = m.reduce((s, x) => s + x.net, 0);
+      return `Trésorerie : <b>${RM.fk(my.cash)}</b>. Masse salariale ${RM.fk(RM.masse(W))} pour un plafond de ${RM.fk(RM.capOf(W))}.` + (m.length ? ` Sur les ${m.length} derniers mois : ${net >= 0 ? 'bénéfice' : 'perte'} de ${RM.fk(Math.abs(net))}.` : '') + (my.cash < 300 ? ' C\'est serré : évite les grosses dépenses.' : my.cash > 2500 ? ' Il y a de quoi investir (infrastructures, centre de formation, staff).' : '');
+    }
+    if (k === 'recrutement') {
+      const pf = RM.posteFaible(W), fins = sq.filter((p) => p.contrat && p.contrat.fin <= W.season.year + 1);
+      return `Ton poste le plus faible : <b>${RM.POSTES[pf].toLowerCase()}</b>. ` + (fins.length ? `${fins.length} contrats se terminent en juin (dont ${fins.slice(0, 3).map((p) => esc2(RM.nm(p))).join(', ')}).` : '') + ' Pense aussi aux JIFF : la ligue impose un quota de joueurs formés en France.';
+    }
+    if (k === 'deleguer') {
+      return RM.DELEGATIONS.map(([kk, role, lib]) => { const s = RM.staff(W, role); return `• <b>${lib}</b> → ${s ? esc2(s.nom) + ' (' + s.niv + '/20)' : 'poste vacant'} : ${RM.delegue(W, kk) ? '<span style="color:var(--green)">confié</span>' : 'tu t\'en occupes'}`; }).join('<br>') + '<br>Plus le membre du staff est bon, meilleurs sont ses choix. Tout se règle dans l\'écran Staff.';
+    }
+    return '';
+  };
+  const esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+})(globalThis.RM);
+
+// ---------- Avis de chaque membre du staff (écran Staff) ----------
+(function (RM) {
+  'use strict';
+  RM.avisStaff = (W, role) => {
+    const s = RM.staff(W, role); if (!s) return 'Poste vacant : personne pour donner un avis.';
+    const sq = RM.squad(W, W.my.club).filter((p) => !p.jeune), nm = (p) => RM.nm(p);
+    const top = (f, n) => sq.slice().sort((a, b) => f(b) - f(a)).slice(0, n || 1);
+    switch (role) {
+      case 'adjoint': { const nx = RM.nextMyFixture(W); if (!nx) return 'Pas de match en vue. On peut travailler le fond de jeu.'; const adv = nx.h === W.my.club ? nx.a : nx.h, opp = RM.planHabituel(W, adv), r = RM.planConseille(W, opp, (20 - s.niv) * 0.9); return `Contre ${RM.club(W, adv).nom}${opp ? ' (qui joue « ' + opp + ' »)' : ''}, je partirais sur « ${r.choix} ».`; }
+      case 'avants': { const p = top((p) => RugbyEngine.AVANTS.includes(p.poste) ? (p.pa || 0) - RM.ovr(p) : -99)[0]; return p ? `${nm(p)} a encore une belle marge de progression devant. Je veux lui donner du temps de jeu.` : 'Le pack est en place.'; }
+      case 'arrieres': { const p = top((p) => !RugbyEngine.AVANTS.includes(p.poste) ? (p.a.vit + p.a.croch) : -99)[0]; return p ? `Notre arme derrière, c'est ${nm(p)} : il faut lui donner des ballons dans l'espace.` : ''; }
+      case 'defense': return W.my.plan && W.my.plan.montee >= 70 ? 'On monte vite : attention à la fatigue en fin de match et aux coups de pied dans notre dos.' : 'Notre défense est prudente : on encaisse peu d\'essais faciles, mais on gratte peu de ballons.';
+      case 'physique': { const t = sq.filter((p) => p.fatigue > 60); return t.length ? `${t.length} joueurs sont dans le rouge (dont ${nm(t[0])}). Je demande une semaine plus légère.` : 'Le groupe est frais. On peut charger l\'entraînement cette semaine.'; }
+      case 'video': return W.my.prepAdvDone ? 'La séance sur le prochain adversaire est faite. Les joueurs connaissent leurs lancements.' : 'Je n\'ai pas encore présenté le prochain adversaire au groupe. Programme une séance vidéo.';
+      case 'medecin': { const b = sq.filter((p) => p.blessure); return b.length ? `${b.length} blessé${b.length > 1 ? 's' : ''} à l'infirmerie. ${nm(b[0])} : encore ${b[0].blessure.jours} jours.` : 'Infirmerie vide. Croisons les doigts.'; }
+      case 'kine': { const t = top((p) => p.fatigue)[0]; return t && t.fatigue > 40 ? `${nm(t)} a besoin de soins : je le garderais au repos s'il n'est pas indispensable.` : 'Tout le monde récupère bien.'; }
+      case 'mental': { const t = sq.filter((p) => p.moral < 45); return t.length ? `${nm(t[0])} doute. Un entretien avec toi lui ferait du bien.` : 'Le groupe a la tête à l\'endroit.'; }
+      case 'recrut': return `Notre manque le plus criant : ${RM.POSTES[RM.posteFaible(W)].toLowerCase()}. C'est là que je chercherais en priorité.`;
+      case 'formation': { const y = RM.youth(W).slice().sort((a, b) => (b.pa || 0) - (a.pa || 0))[0]; return y ? `Notre meilleur espoir : ${nm(y)}, ${y.age} ans. Il faudra lui ouvrir la porte du groupe pro.` : 'Le centre est vide : lance une détection.'; }
+      case 'ds': return RM.masse(W) > RM.capOf(W) * 0.97 ? 'On est collés au plafond salarial : chaque nouvelle signature devra libérer de la masse.' : `Il reste ${RM.fk(RM.capOf(W) - RM.masse(W))} sous le plafond salarial.`;
+    }
+    return '';
+  };
+})(globalThis.RM);
+
+</script>
+<script>
 'use strict';
 // =====================================================================
 //  Boîte à outils de l'interface : icônes, étoiles, portraits, graphiques,
@@ -4637,6 +5397,11 @@ const LIB = Object.fromEntries(RM.ATTRS.map(([k, l]) => [k, l]));
 
 // ---------- Icônes (traits simples) ----------
 const ICONS = {
+  chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.6"/>',
+  film: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/>',
+  tshirt: '<path d="M8.5 4l-5 3 2 4 2-1v10h9V10l2 1 2-4-5-3c-.5 1.5-2 2.5-3.5 2.5S9 5.5 8.5 4z"/>',
+  bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  video: '<rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3z"/>',
   home: '<path d="M4 11l8-6.5 8 6.5v8.5a1 1 0 0 1-1 1h-4.5v-5.5h-5v5.5H5a1 1 0 0 1-1-1z"/>',
   inbox: '<path d="M4 13.5l2.4-7.2A1.5 1.5 0 0 1 7.8 5.3h8.4a1.5 1.5 0 0 1 1.4 1l2.4 7.2v4.8a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.3z"/><path d="M4 13.5h4.5l1.2 2.5h4.6l1.2-2.5H20"/>',
   news: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8 9h8M8 12.5h8M8 16h5"/>',
@@ -4849,10 +5614,10 @@ const S = {};                        // écrans : S.nom(arg) rend du HTML
 const AFTER = {};                    // actions à lancer après l'affichage d'un écran (dessins)
 
 const MENU = [
-  ['Mon club', [['accueil', 'home', 'Accueil'], ['inbox', 'inbox', 'Messages'], ['actus', 'news', 'Actualités'], ['presse', 'mic', 'Presse'], ['vie', 'family', 'Vie privée'], ['calendrier', 'cal', 'Calendrier'], ['competition', 'trophy', 'Compétitions']]],
+  ['Mon club', [['accueil', 'home', 'Accueil'], ['inbox', 'inbox', 'Messages'], ['actus', 'news', 'Actualités'], ['presse', 'mic', 'Presse'], ['com', 'video', 'Communication'], ['vie', 'family', 'Vie privée'], ['calendrier', 'cal', 'Calendrier'], ['competition', 'trophy', 'Compétitions']]],
   ['Équipe', [['effectif', 'users', 'Effectif'], ['equipe', 'shirt', 'Composition et tactique'], ['entrainement', 'whistle', 'Entraînement'], ['medical', 'cross', 'Infirmerie'], ['vestiaire', 'heart', 'Vestiaire']]],
   ['Avenir', [['recrutement', 'globe', 'Recrutement'], ['monde', 'map', 'Carte du monde'], ['formation', 'sprout', 'Centre de formation'], ['staff', 'brief', 'Staff']]],
-  ['Entreprise', [['finances', 'euro', 'Finances'], ['billetterie', 'ticket', 'Billetterie'], ['stade', 'stadium', 'Stade'], ['infra', 'build', 'Infrastructures'], ['president', 'crown', 'Président']]],
+  ['Entreprise', [['finances', 'euro', 'Finances'], ['billetterie', 'ticket', 'Billetterie'], ['stade', 'stadium', 'Stade'], ['marque', 'tshirt', 'Maillot et boutique'], ['infra', 'build', 'Infrastructures'], ['president', 'crown', 'Président']]],
   ['Partie', [['sauvegardes', 'save', 'Sauvegardes']]]
 ];
 
@@ -4949,6 +5714,7 @@ async function autosave() {
 // ---------- Avant le match ----------
 function prematch(fx) {
   RM.bind(W);
+  const dlg = RM.delegationAvantMatch(W, fx) || (W.my.dernierChoixAdjoint && W.my.dernierChoixAdjoint.fx === fx.id ? { plan: W.my.dernierChoixAdjoint.plan, opp: W.my.dernierChoixAdjoint.opp } : null);
   const home = fx.h === W.my.club, adv = RM.club(W, home ? fx.a : fx.h);
   const L = RM.myLineup(W), jiff = RM.jiffCount(W, L);
   const xv = L.slice(1, 16).map((id) => W.players[id]);
@@ -4959,6 +5725,7 @@ function prematch(fx) {
   <div class="row" style="gap:16px;margin:10px 0 16px">${crest(home ? RM.myClub(W) : adv, 54)}<div class="big mut3">vs</div>${crest(home ? adv : RM.myClub(W), 54)}
   <div><div style="font-weight:650">${esc(RM.club(W, fx.h).nom)} – ${esc(RM.club(W, fx.a).nom)}</div><div class="mut small">${esc(RM.club(W, fx.h).stade)} · ${t ? RM.rankOf(W, adv.id) + 'e · forme ' + (t.forme.slice(-5).join(' ') || '–') : ''} · plan habituel : ${esc(adv.plan)}</div></div></div>
   <div class="kpis3"><div><div class="mut small">Force de mon XV</div><b>${force}</b></div><div><div class="mut small">Fatigue moyenne</div><b style="color:${fat > 35 ? 'var(--orange)' : 'inherit'}">${fat}</b></div><div><div class="mut small">JIFF sur la feuille</div><b style="color:${jiff < RM.RULES.jiffMin ? 'var(--red)' : 'inherit'}">${jiff} / 23</b></div><div><div class="mut small">Plan</div><b>${esc(W.my.planNom || 'Personnalisé')}</b></div></div>
+  ${dlg && dlg.plan ? `<div class="small" style="margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)">${ic('chat', 14)} <b>${esc(RM.staffNom(W, 'adjoint'))}</b> a choisi le plan <b>« ${esc(dlg.plan)} »</b>${dlg.opp ? ` contre leur « ${esc(dlg.opp)} »` : ''}. Tu peux encore le changer.</div>` : ''}
   ${jiff < RM.RULES.jiffMin ? `<div class="warnbox">Attention : moins de ${RM.RULES.jiffMin} JIFF sur la feuille. Sur la saison, la moyenne doit rester au-dessus du quota, sinon des points de pénalité tombent.</div>` : ''}
   ${!W.my.prepAdvDone ? '<div class="mut small" style="margin:8px 0">Aucune séance de préparation spécifique de l\'adversaire cette semaine (vidéo ou plans) : pas de bonus de préparation.</div>' : '<div class="small" style="margin:8px 0;color:var(--green)">Préparation spécifique de l\'adversaire faite cette semaine : léger bonus mental.</div>'}
   <div class="row" style="margin-top:14px;gap:8px"><button class="btn pri" onclick="startLive()">${ic('play', 14)} Jouer en direct</button><button class="btn" onclick="quickSim()">${ic('bolt', 14)} Simulation rapide</button><button class="btn ghost" onclick="go('equipe')">Modifier la composition</button></div>`);
@@ -5637,8 +6404,15 @@ function pret(id) { RM.bind(W); toast(esc(RM.loan(W, id))); render(); }
 // ---------- Staff ----------
 S.staff = () => {
   const rows = RM.STAFF_ROLES.map(([k, lib, eff]) => ({ k, lib, eff, s: RM.staff(W, k) }));
-  return `<h2>Staff</h2><div class="sub">${W.my.staff.length} membres sur ${RM.STAFF_ROLES.length} postes · masse salariale du staff ${fk(RM.masseStaff(W))} / an. Chaque poste a un effet réel sur le jeu.</div>
-  <div class="card flat">${table('staff', rows, [
+  const tab = UI.staffTab || 'equipe';
+  const head = `<h2>Staff</h2><div class="sub">${W.my.staff.length} membres sur ${RM.STAFF_ROLES.length} postes · masse salariale du staff ${fk(RM.masseStaff(W))} / an. Chaque poste a un effet réel sur le jeu, et tu peux leur confier des tâches.</div>
+  ${segB(tab, [['equipe', 'Avis'], ['deleg', 'Délégations'], ['contrats', 'Contrats']], 'setStaffTab')}`;
+  if (tab === 'deleg') return head + `<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Ce que tu confies au staff</h3>
+    <div class="mut small" style="margin-bottom:6px">Un membre du staff s'en charge à ta place. Plus son niveau est haut, meilleurs sont ses choix. Tu peux reprendre la main à tout moment.</div>
+    ${RM.DELEGATIONS.map(([k, role, lib, txt]) => { const s = RM.staff(W, role), on = RM.delegue(W, k); return `<div class="tog"><div style="flex:1"><b>${esc(lib)}</b><div class="mut tiny">${esc(txt)}</div><div class="tiny" style="margin-top:3px">${s ? `Confié à <b>${esc(s.nom)}</b> ${stars(s.niv / 4, s.niv / 4, 10)} <span class="mut">${s.niv}/20</span>` : '<span style="color:var(--red)">Poste vacant : recrute d\'abord</span>'}</div></div><button class="sw ${on ? 'on' : ''}" ${s ? '' : 'disabled'} aria-label="${esc(lib)}" onclick="RM.setDelegue(W,'${k}',${!on});render()"></button></div>`; }).join('')}</div>
+    <div class="card"><h3>Le dernier choix de ton adjoint</h3>${(() => { const d = W.my.dernierChoixAdjoint; if (!d) return '<div class="mut small">Pas encore de match où il a choisi le plan.</div>'; const f = W.season.fixtures.find((x) => x.id === d.fx); return `<div class="small">Plan choisi : <b>« ${esc(d.plan)} »</b>${d.opp ? ` contre une équipe qui jouait « ${esc(d.opp)} »` : ''}${f && f.res ? ` · score ${f.res.sh}-${f.res.sa}` : ''}.</div><div class="small" style="margin-top:6px;color:${d.bon ? 'var(--green)' : 'var(--orange)'}">${d.bon ? 'C\'était le choix que je t\'aurais conseillé.' : 'Il y avait mieux à jouer : un adjoint plus expérimenté lit mieux l\'adversaire.'}</div>`; })()}
+    <h3 style="margin-top:14px">Formation du staff</h3><div class="mut small">Une formation de 6 semaines fait gagner un niveau. Le membre reste en poste pendant ce temps, mais son salaire augmente un peu à son retour.</div></div></div>`;
+  if (tab === 'contrats') return head + `<div class="card flat" style="margin-top:12px">${table('staff', rows, [
     ['Poste', (r) => r.lib, (r) => `<b>${esc(r.lib)}</b><div class="mut tiny">${esc(r.eff)}</div>`],
     ['Titulaire', (r) => r.s ? r.s.nom : '', (r) => r.s ? `${esc(r.s.nom)}<div class="mut tiny">${r.s.age} ans · ${esc(r.s.spec)}</div>` : '<span style="color:var(--red)">Poste vacant</span>'],
     ['Niveau', (r) => r.s ? r.s.niv : 0, (r) => r.s ? `${stars(r.s.niv / 4, r.s.niv / 4, 11)} <span class="mut tiny">${r.s.niv}/20</span>` : '', 'v'],
@@ -5646,7 +6420,12 @@ S.staff = () => {
     ['', () => 0, (r) => `<div class="row" style="gap:4px;justify-content:flex-end">${r.s && r.s.fin <= W.season.year + 1 ? `<button class="btn sm" onclick="staffAct('prol',${r.s.id})">Prolonger</button>` : ''}<button class="btn sm ${r.s ? '' : 'pri'}" onclick="candModal('${r.k}')">${r.s ? 'Remplacer' : 'Recruter'}</button>${r.s ? `<button class="btn sm ghost" onclick="staffAct('lic',${r.s.id})">Licencier</button>` : ''}</div>`]
   ])}</div>
   <div class="card" style="margin-top:12px"><h3>Recruteurs</h3>${W.my.scouts.map((s) => `<div class="row small" style="margin:4px 0"><span style="flex:1">${esc(s.nom)} · ${esc(s.region)}</span>${stars(s.niv / 4, s.niv / 4, 11)}<span class="mut tiny" style="width:120px;text-align:right">${s.mission ? 'en mission' : 'disponible'}</span></div>`).join('')}<button class="btn sm" style="margin-top:6px" onclick="go('recrutement');setRecTab('cellule')">Gérer les missions</button></div>`;
+  return head + `<div class="grid g2" style="margin-top:12px">${rows.map((r) => `<div class="card"><div class="row" style="gap:10px;align-items:flex-start"><div style="flex:1"><div class="mut tiny">${esc(r.lib)}</div>
+    ${r.s ? `<b>${esc(r.s.nom)}</b> <span class="mut tiny">${r.s.age} ans · ${esc(r.s.spec)}</span><div style="margin-top:3px">${stars(r.s.niv / 4, r.s.niv / 4, 11)} <span class="mut tiny">${r.s.niv}/20</span>${r.s.formation ? ` <span class="tiny" style="color:var(--teal)">en formation jusqu'au ${RM.fdate(r.s.formation.fin)}</span>` : ''}</div>
+    <div class="avis">« ${esc(RM.avisStaff(W, r.k))} »</div>` : `<b style="color:var(--red)">Poste vacant</b><div class="mut tiny">${esc(r.eff)}</div>`}</div></div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${r.s ? (r.s.formation || r.s.niv >= 20 ? '' : `<button class="btn sm" onclick="toast(esc(RM.formerStaff(W,${r.s.id})));render()">Former (${fk(RM.coutFormationStaff(r.s))}, +1 niveau)</button>`) : `<button class="btn sm pri" onclick="candModal('${r.k}')">Recruter</button>`}</div></div>`).join('')}</div>`;
 };
+function setStaffTab(t) { UI.staffTab = t; render(); }
 function staffAct(a, id) {
   if (a === 'prol') { toast(esc(RM.prolongerStaff(W, id))); return render(); }
   const s = W.my.staff.find((x) => x.id === id), indem = Math.round(s.salaire * Math.max(0, s.fin - W.season.year) * 0.5);
@@ -5851,6 +6630,7 @@ function confSkipUI() { RM.confSkip(W); toast('Ton adjoint répond aux journalis
 
 // ---------- Vie privée ----------
 S.vie = () => {
+  RM.vie2Init(W);
   const V = W.my.vie, mg = W.my.manager, eff = RM.coachMental(W);
   const etape = Object.fromEntries(RM.ETAPES);
   const kid = (k) => {
@@ -5860,13 +6640,13 @@ S.vie = () => {
     if (k.age >= 3) acts.push(btn('jardin', 'Passes au jardin'));
     if (k.etape !== 'autre' && !p) acts.push(btn('match', 'Aller voir son match'));
     acts.push(btn('parler', 'Discuter'));
-    if (k.age >= 9 && !p) acts.push(btn('stage', 'Stage de rugby (3 k€)'));
+    if (k.age >= 8 && (!p || p.jeune)) acts.push(`<button class="btn sm" onclick="investModal(${k.id})">${ic('star', 13)} Investir dans sa formation</button>`);
     if (k.etape === 'autre' && k.age >= 6) acts.push(btn('rugby', 'L\'inscrire au rugby'));
     if (!p && k.age >= 15 && k.etape !== 'autre') acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'centre')">Centre de formation</button>`);
     if (p && p.jeune && p.age >= 18) acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'pro')">Contrat pro</button>`);
     if (p) acts.push(`<button class="btn sm" onclick="fiche(${p.id})">Sa fiche joueur</button>`);
     const path = ['autre', 'ecole', 'pole', 'centre', 'espoirs', 'pro'], idx = path.indexOf(k.etape);
-    return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : `<span class="kidav">${k.age < 4 ? '👶' : k.genre === 'f' ? '👧' : '👦'}</span>`}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') : ''}</div></div>
+    return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : `<span class="kidav">${k.age < 4 ? '👶' : k.genre === 'f' ? '👧' : '👦'}</span>`}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
       <div style="text-align:right">${k.age >= 6 ? `${stars(st.cur, st.hi, 13)}<div class="mut tiny">${st.sur ? 'Potentiel ' + st.lo + ' à ' + st.hi + ' ★' : 'Potentiel encore flou'}</div>` : '<div class="mut tiny">Trop jeune pour juger</div>'}</div></div>
       ${k.age >= 6 ? `<div class="kidpath">${path.map((e, i) => `<span class="${i < idx ? 'past' : i === idx ? 'now' : ''}">${esc(etape[e])}</span>`).join('')}</div>` : ''}${k.etape === 'ailleurs' ? '<div class="mut small" style="margin-top:6px">Il a quitté le club et poursuit sa carrière ailleurs.</div>' : ''}
       <div class="row small" style="margin:8px 0 4px"><span class="mut" style="width:120px">Lien avec toi</span><div style="flex:1">${bar(k.lien, 100, k.lien >= 60 ? 'var(--green)' : k.lien >= 35 ? 'var(--yellow)' : 'var(--red)')}</div></div>
@@ -5876,14 +6656,37 @@ S.vie = () => {
   <div class="kpis"><div class="card">${ring(100 - mg.stress, mg.stress >= 75 ? 'var(--red)' : 'var(--teal)', 58, 'Sérénité', 'Stress ' + Math.round(mg.stress) + ' / 100')}</div><div class="card">${ring(mg.energie, 'var(--green)', 58, 'Énergie', mg.energie < 30 ? 'Tu es épuisé' : 'Forme du coach')}</div><div class="card">${ring(mg.famille, 'var(--gold)', 58, 'Vie de famille', mg.famille < 35 ? 'Ça tangue à la maison' : 'Équilibre familial')}</div><div class="card"><div class="mut small">Effet sur ton équipe</div><div class="big" style="color:${eff < -0.01 ? 'var(--red)' : eff > 0.01 ? 'var(--green)' : ''}">${fmtPct(eff)}</div><div class="mut tiny">sur le mental au prochain match (presse comprise)</div></div></div>
   <div class="card" style="margin-top:12px"><h3>Ton temps libre cette semaine <span class="r mut small">${V.actions} / 3 moments déjà pris</span></h3>${segB(V.temps, Object.entries(RM.TEMPS_LIBRE).map(([k, v]) => [k, v[0]]), 'setTemps')}<div class="mut small" style="margin-top:8px">${esc(RM.TEMPS_LIBRE[V.temps][1])} Effet chaque semaine : ${tempsTxt(RM.TEMPS_LIBRE[V.temps][2])}.</div></div>
   <div class="grid g21" style="margin-top:12px"><div class="grid">${V.enfants.map(kid).join('')}</div>
-  <div class="grid" style="align-self:start"><div class="card"><h3>${esc(V.conj.prenom)}</h3><div class="mut small">${esc(V.conj.metier)}</div><div class="row small" style="margin:10px 0"><span class="mut" style="width:90px">Votre couple</span><div style="flex:1">${bar(V.conj.lien, 100, V.conj.lien >= 60 ? 'var(--green)' : V.conj.lien >= 35 ? 'var(--yellow)' : 'var(--red)')}</div></div>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="conjAct('diner')">Dîner en tête-à-tête</button><button class="btn sm" onclick="conjAct('vacances')">Vacances en famille (8 k€)</button></div><div class="mut tiny" style="margin-top:6px">Les vacances ne sont possibles qu'à l'intersaison.</div></div>
+  <div class="grid" style="align-self:start">${coupleCard(V)}${argentCard(V, mg)}
     <div class="card"><h3>Journal de famille</h3>${V.journal.slice(0, 14).map(([d, t]) => `<div class="li"><div style="flex:1"><div class="small">${esc(t)}</div><div class="mut tiny">${RM.fdate(d)}</div></div></div>`).join('')}</div></div></div>`;
 };
 function tempsTxt(e) { const L = { famille: 'famille', stress: 'stress', energie: 'énergie', lien: 'lien avec les tiens', maitrise: 'maîtrise du plan', image: 'image', sponsors: 'partenaires' }; return Object.entries(e).map(([k, v]) => `${L[k]} ${v > 0 ? '+' : ''}${v}`).join(', '); }
 function setTemps(k) { W.my.vie.temps = k; render(); }
 function kidAct(id, a) { toast(esc(RM.kidAct(W, id, a))); render(); }
-function conjAct(a) { toast(esc(RM.conjAct(W, a))); render(); }
+function conjAct(a) {
+  if (a === 'separer') return modal(`<h2>Te séparer de ${esc(W.my.vie.conj.prenom)} ?</h2><p>C'est une décision lourde : stress +15, vie de famille −25, les enfants vivront entre deux maisons (lien −15) et une pension mensuelle sera prélevée sur ton compte. La presse people en parlera.</p><div class="row"><button class="btn warn" onclick="closeModal();toast(esc(RM.conj2(W,'separer')));render()">Se séparer</button><button class="btn" onclick="closeModal()">Annuler</button></div>`);
+  toast(esc(RM.conj2(W, a))); render();
+}
+function coupleCard(V) {
+  const C = V.conj, b = (a, l, cls) => `<button class="btn sm ${cls || ''}" onclick="conjAct('${a}')">${l}</button>`;
+  const gro = V.grossesse ? `<div class="small" style="margin-top:8px;color:var(--gold)">👶 Un bébé est en route : naissance prévue vers le ${RM.fdate(V.grossesse.fin)}.</div>` : '';
+  if (!C.prenom) return `<div class="card"><h3>Célibataire</h3><div class="mut small">Depuis ta séparation${V.ex && V.ex.length ? ' avec ' + esc(V.ex[V.ex.length - 1].prenom) : ''}. Sortir te fera peut-être faire une rencontre (un moment de temps libre).</div>${gro}<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">${b('rencontre', 'Sortir, voir du monde')}</div>${V.pension ? `<div class="mut tiny" style="margin-top:6px">Pension pour les enfants : ${fk(V.pension)} par mois.</div>` : ''}</div>`;
+  return `<div class="card"><h3>${esc(C.prenom)} <span class="mut small">${C.statut === 'marie' ? 'ton conjoint · mariés' : 'en couple'}</span></h3><div class="mut small">${esc(C.metier)}</div><div class="row small" style="margin:10px 0"><span class="mut" style="width:90px">Votre couple</span><div style="flex:1">${bar(C.lien, 100, C.lien >= 60 ? 'var(--green)' : C.lien >= 35 ? 'var(--yellow)' : 'var(--red)')}</div></div>${gro}
+    <div class="row" style="gap:6px;flex-wrap:wrap">${b('diner', 'Dîner en tête-à-tête')}${b('vacances', 'Vacances en famille (8 k€)')}${V.grossesse || V.enfants.length >= 5 ? '' : b('bebe', 'Parler d\'un nouvel enfant')}${C.statut === 'couple' ? b('mariage', 'Demander en mariage (25 k€)') : ''}${b('separer', 'Se séparer', 'ghost')}</div>
+    <div class="mut tiny" style="margin-top:6px">Les vacances ne sont possibles qu'à l'intersaison. Un couple solide accepte plus volontiers un nouvel enfant ou un mariage.</div></div>`;
+}
+function argentCard(V, mg) {
+  const sal = RM.salaireCoach(W), tv = RM.TRAIN_DE_VIE[V.train][1] + V.enfants.filter((k) => !k.yid).length * 0.6, net = sal - tv - (V.pension || 0);
+  return `<div class="card"><h3>Ton argent <span class="r small" style="color:${mg.argent < 0 ? 'var(--red)' : 'inherit'}">${fk(mg.argent)}</span></h3><div class="mut small">Ton compte personnel, séparé de la trésorerie du club. Il paie la famille, le mariage, les vacances et la formation des enfants.</div>
+    <div class="row small" style="margin-top:8px"><span style="flex:1">Ton salaire net</span><b>+${fk(sal)} / mois</b></div><div class="row small"><span style="flex:1">Train de vie et enfants</span><b>−${fk(Math.round(tv * 10) / 10)} / mois</b></div>${V.pension ? `<div class="row small"><span style="flex:1">Pension</span><b>−${fk(V.pension)} / mois</b></div>` : ''}<div class="row small" style="border-top:1px solid rgba(255,255,255,.08);margin-top:4px;padding-top:4px"><span style="flex:1">Chaque mois</span><b style="color:${net >= 0 ? 'var(--green)' : 'var(--red)'}">${net >= 0 ? '+' : ''}${fk(Math.round(net * 10) / 10)}</b></div>
+    <div style="margin-top:10px">${segB(V.train, Object.entries(RM.TRAIN_DE_VIE).map(([k, v]) => [k, v[0]]), 'setTrain')}</div><div class="mut tiny" style="margin-top:6px">${esc(RM.TRAIN_DE_VIE[V.train][2])} Un train de vie plus élevé améliore un peu la vie de famille chaque semaine.</div></div>`;
+}
+function setTrain(k) { W.my.vie.train = k; render(); }
+function investModal(kid) {
+  const k = W.my.vie.enfants.find((x) => x.id === kid), p = RM.kidPlayer(W, k), arg = W.my.manager.argent;
+  modal(`<h2>Investir dans la formation de ${esc(k.prenom)}</h2><div class="mut small">Payé sur ton compte personnel (${fk(arg)} disponibles). Chaque formation est possible une fois par saison. Plus on investit tôt, plus ça rapporte : ${p ? 'au centre de formation, cela fait monter son potentiel et certaines qualités.' : 'cela fait grandir son talent, qui deviendra son potentiel s\'il entre au centre de formation.'}</div>
+  <div style="margin-top:10px">${RM.investOptions(W, k).map((o) => `<div class="li"><div style="flex:1"><b>${esc(o.lib)}</b><div class="mut tiny">${esc(o.txt)}${o.raison ? ` · <span style="color:var(--orange)">${esc(o.raison)}</span>` : ''}</div></div><span class="mut small" style="width:64px;text-align:right">${fk(o.cout)}</span><button class="btn sm pri" ${o.raison || arg < o.cout ? 'disabled' : ''} onclick="toast(esc(RM.investir(W,${k.id},'${o.key}')));closeModal();render()">Payer</button></div>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>`);
+}
 
 // ---------- Carte du monde ----------
 const LAND = [
@@ -6523,6 +7326,293 @@ function live3D(ctx, Wd, Hd, f, k, o) {
     }
   }
 }
+
+</script>
+<script>
+// Écran « Maillot et boutique » : tenue en 3D qui tourne, personnalisation, sponsors de la tenue, boutique.
+UI.marqueTab = UI.marqueTab || 'tenue';
+let kitDraft = null, kitSide = 'dom', kitAngle = 0.35, kitAuto = true, kitDrag = null, kitRaf = 0, kitPlayer = null;
+function kitDraftInit() { const M = RM.marqueInit(W); if (!kitDraft) kitDraft = { dom: Object.assign({}, M.dom), ext: Object.assign({}, M.ext) }; return kitDraft; }
+function setMarqueTab(t) { UI.marqueTab = t; render(); }
+
+S.marque = () => {
+  const M = RM.marqueInit(W), tab = UI.marqueTab;
+  const head = `<h2>Maillot et boutique</h2><div class="sub">Ta tenue, les sponsors qui s'y affichent et les produits du club. Un beau maillot se vend mieux ; trop de logos le transforment en panneau publicitaire.</div>
+  ${tabs(tab, [['tenue', 'La tenue'], ['sponsors', 'Sponsors de la tenue'], ['boutique', 'Boutique']], 'setMarqueTab')}`;
+  if (tab === 'sponsors') return head + marqueSponsors(M);
+  if (tab === 'boutique') return head + marqueBoutique(M);
+  const D = kitDraftInit(), k = D[kitSide], c = RM.myClub(W);
+  const changed = JSON.stringify(D.dom) !== JSON.stringify(M.dom) || JSON.stringify(D.ext) !== JSON.stringify(M.ext);
+  const att = RM.attraitKit(W, D.dom), attE = RM.attraitKit(W, D.ext, true);
+  const sq = RM.squad(W, W.my.club).filter((p) => !p.jeune).sort((a, b) => b.rep - a.rep);
+  if (!kitPlayer || !W.players[kitPlayer] || W.players[kitPlayer].club !== W.my.club) kitPlayer = sq[0] && sq[0].id;
+  const col = (key, lab) => `<label class="kcol"><input type="color" value="${k[key]}" oninput="kitCol('${key}',this.value,false)" onchange="kitCol('${key}',this.value,true)"><span>${lab}</span></label>`;
+  const canPresent = M.lancement !== W.season.year;
+  return head + `<div class="grid g2" style="margin-top:12px">
+  <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap">${segB(kitSide, [['dom', 'Domicile'], ['ext', 'Extérieur']], 'setKitSide')}<span style="flex:1"></span><button class="btn sm ghost" onclick="kitAuto=!kitAuto;kitLoop()">${kitAuto ? 'Arrêter la rotation' : 'Faire tourner'}</button></div>
+    <canvas id="kitcv" class="kitcv" aria-label="Tenue en 3D"></canvas>
+    <div class="row small" style="gap:8px;flex-wrap:wrap"><span class="mut">Flocage :</span><select class="inp" style="max-width:220px" onchange="kitPlayer=+this.value;kitDraw()">${sq.slice(0, 30).map((p) => `<option value="${p.id}" ${p.id === kitPlayer ? 'selected' : ''}>${esc(RM.nm(p))}</option>`).join('')}</select><span class="mut tiny">Glisse le doigt ou la souris sur la tenue pour la tourner.</span></div></div>
+  <div class="grid" style="align-self:start"><div class="card"><h3>Personnaliser ${kitSide === 'dom' ? 'la tenue domicile' : 'la tenue extérieur'}</h3>
+    <div class="mut small">Motif</div><div style="margin:4px 0 10px">${segB(k.motif, RM.MOTIFS.map(([m, l]) => [m, l]), 'setKitMotif')}</div>
+    <div class="kcols">${col('c1', 'Couleur principale')}${col('c2', 'Couleur du motif')}${col('c3', 'Col et liserés')}${col('short', 'Short')}${col('bas', 'Chaussettes')}</div>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm ghost" onclick="kitReset()">Revenir à la tenue actuelle</button><button class="btn sm ghost" onclick="kitHisto()">Couleurs historiques du club</button></div></div>
+    <div class="card"><h3>Ce qu'ils en pensent ${changed ? '<span class="mut small">(projet)</span>' : ''}</h3>
+    <div class="row" style="gap:16px;margin-bottom:8px"><div>${ring(att, att >= 65 ? 'var(--green)' : att >= 45 ? 'var(--yellow)' : 'var(--red)', 58, 'Domicile', att + ' / 100')}</div><div>${ring(attE, attE >= 65 ? 'var(--green)' : attE >= 45 ? 'var(--yellow)' : 'var(--red)', 58, 'Extérieur', attE + ' / 100')}</div></div>
+    ${RM.avisKit(W, D.dom).map(([qui, txt, v]) => `<div class="li"><span class="dot" style="background:${v >= 60 ? 'var(--green)' : v >= 40 ? 'var(--yellow)' : 'var(--red)'};margin-top:6px"></span><div style="flex:1"><b class="small">${esc(qui)}</b><div class="small mut2">${esc(txt)}</div></div></div>`).join('')}
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" ${changed && canPresent ? '' : 'disabled'} onclick="kitPresent()">Présenter la nouvelle tenue (${fk(RM.coutNouvelleTenue)})</button></div>
+    <div class="mut tiny" style="margin-top:6px">${canPresent ? 'Une nouvelle tenue par saison. Une présentation réussie donne un coup de neuf aux ventes pendant quelques mois.' : 'Une nouvelle tenue a déjà été présentée cette saison : tes changements serviront de projet pour la saison prochaine.'} La couleur principale du maillot domicile compte beaucoup pour les supporters.</div></div></div></div>`;
+};
+function setKitSide(s) { kitSide = s; render(); }
+function setKitMotif(m) { kitDraftInit()[kitSide].motif = m; render(); }
+function kitCol(key, v, full) { kitDraftInit()[kitSide][key] = v; if (full) render(); else kitDraw(); }
+function kitReset() { kitDraft = null; render(); }
+function kitHisto() { const c = RM.myClub(W), d = kitDraftInit()[kitSide]; if (kitSide === 'dom') { d.c1 = c.col; d.c2 = c.col2 || '#ffffff'; } else { d.c2 = c.col; d.c3 = c.col; } render(); }
+function kitPresent() { const D = kitDraftInit(); toast(esc(RM.presenterTenue(W, D.dom, D.ext))); kitDraft = null; render(); }
+
+function marqueSponsors(M) {
+  const offres = RM.offresMaillot(W), n = RM.nbSponsorsTenue(W);
+  return `<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Emplacements de la tenue <span class="r mut small">${n} logo${n > 1 ? 's' : ''}</span></h3>
+    <div class="mut small" style="margin-bottom:6px">Chaque emplacement se vend à un partenaire. Au-delà de 5 logos, les supporters trouvent le maillot surchargé : son attrait baisse, et la ferveur aussi au-delà de 6.</div>
+    ${RM.EMPLACEMENTS.map(([s, lib, part]) => { const sp = RM.slotSponsor(W, s); return `<div class="li"><div style="flex:1"><b>${esc(lib)}</b><div class="mut tiny">${sp ? `${esc(sp.nom)} · jusqu'en juin ${sp.fin}` : 'Libre'}</div></div><span class="small" style="width:90px;text-align:right">${sp ? fk(sp.montant) + '/an' : '<span class="mut">≈ ' + fk(Math.round(RM.potPartenaires(W) * part / 5) * 5) + '</span>'}</span></div>`; }).join('')}</div>
+  <div class="card"><h3>Offres reçues ce mois-ci</h3>${offres.length ? offres.map((o) => `<div class="li"><div style="flex:1"><b>${esc(o.nom)}</b><div class="mut tiny">${esc(o.lib)} · ${o.duree} saison${o.duree > 1 ? 's' : ''}</div></div><span class="small" style="width:80px;text-align:right">${fk(o.montant)}/an</span><button class="btn sm pri" onclick="toast(esc(RM.signerSponsor(W,${o.id})));render()">Signer</button></div>`).join('') : '<div class="mut small">Tous les emplacements sont vendus, ou aucune offre ce mois-ci.</div>'}
+    <div class="mut tiny" style="margin-top:8px">Les offres changent chaque mois. Leur montant dépend de la notoriété du club et de la ferveur des supporters.</div></div></div>`;
+}
+function marqueBoutique(M) {
+  const v = RM.ventesBoutique(W), tot = RM.sum(Object.values(v));
+  const collOk = !(M.collector && M.collector.saison === W.season.year);
+  return `<div class="kpis" style="margin-top:12px"><div class="card"><div class="mut small">Ventes nettes ce mois-ci (estimation)</div><div class="big">${fk(Math.round(tot))}</div></div><div class="card"><div class="mut small">Attrait du maillot</div><div class="big">${RM.attraitKit(W, M.dom)}<span class="mut small"> / 100</span></div></div><div class="card"><div class="mut small">Ferveur des supporters</div><div class="big">${Math.round(W.my.fans)}</div></div><div class="card"><div class="mut small">Niveau de la boutique</div><div class="big">${RM.il(W, 'boutique')}</div><div class="mut tiny">à améliorer dans Infrastructures</div></div></div>
+  <div class="card flat" style="margin-top:12px">${RM.PRODUITS.map(([k, lib, part, cout, , maillot]) => { const st = M.produits[k]; return `<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>${esc(lib)}</b><div class="mut tiny">${st.actif ? `≈ ${fk(Math.round(v[k] || 0))} par mois${maillot ? ' · dépend de l\'attrait du maillot et de tes stars' : ''}` : `Pas encore en vente · lancement ${fk(cout)}`}</div></div>${st.actif ? `${segB(st.prix, Object.entries(RM.PRIX).map(([pk, pv]) => [pk, pv[0]]), `setPrixP_${k}`)}` : `<button class="btn sm pri" onclick="toast(esc(RM.lancerProduit(W,'${k}')));render()">Lancer (${fk(cout)})</button>`}</div>`; }).join('')}
+    <div class="li"><div style="flex:1"><b>Maillot collector (édition limitée)</b><div class="mut tiny">${M.collector && W.date <= M.collector.fin ? `En vente jusqu'au ${RM.fdate(M.collector.fin)} · ≈ ${fk(Math.round(v.collector || 0))} par mois` : 'Trois mois de ventes fortes, une fois par saison.'}</div></div><button class="btn sm pri" ${collOk ? '' : 'disabled'} onclick="toast(esc(RM.lancerCollector(W)));render()">Lancer (${fk(RM.coutCollector)})</button></div></div>
+  <div class="card" style="margin-top:12px"><h3>Comment ça marche</h3><div class="small mut">Prix doux : on vend plus, on gagne un peu moins par article, et les supporters apprécient (la ferveur monte doucement). Prix élevé : plus de marge, moins de ventes, et les supporters grognent. Les maillots se vendent mieux quand la tenue plaît, après une présentation réussie, et quand le club a des stars.</div>
+  ${M.hist.length ? `<div class="row small" style="margin-top:8px;gap:10px;flex-wrap:wrap">${M.hist.slice(-6).map(([m, t]) => `<span class="mut">${m.slice(5)}/${m.slice(2, 4)} <b style="color:var(--txt)">${fk(t)}</b></span>`).join('')}</div>` : ''}</div>`;
+}
+// un sélecteur de prix par produit (segB attend une fonction à un argument)
+RM.PRODUITS.forEach(([k]) => { window['setPrixP_' + k] = (p) => { RM.setPrix(W, k, p); render(); }; });
+
+// ---------- Rendu de la tenue en « 3D » (rotation sur un axe vertical, sans bibliothèque) ----------
+function kitShade(h, f) { const n = parseInt(h.slice(1), 16); let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; r = Math.max(0, Math.min(255, Math.round(r * f))); g = Math.max(0, Math.min(255, Math.round(g * f))); b = Math.max(0, Math.min(255, Math.round(b * f))); return `rgb(${r},${g},${b})`; }
+function kitLum(h) { const n = parseInt(h.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
+function shirtPath(ctx) {
+  ctx.beginPath();
+  ctx.moveTo(-26, -152); ctx.quadraticCurveTo(0, -138, 26, -152);
+  ctx.lineTo(88, -136); ctx.quadraticCurveTo(112, -128, 122, -104); ctx.lineTo(146, -56); ctx.lineTo(110, -40); ctx.lineTo(90, -78);
+  ctx.lineTo(86, 62); ctx.quadraticCurveTo(0, 74, -86, 62); ctx.lineTo(-90, -78);
+  ctx.lineTo(-110, -40); ctx.lineTo(-146, -56); ctx.lineTo(-122, -104); ctx.quadraticCurveTo(-112, -128, -88, -136); ctx.closePath();
+}
+function kitPattern(ctx, k, back) {
+  ctx.fillStyle = k.c1; ctx.fillRect(-160, -170, 320, 250);
+  ctx.fillStyle = k.c2;
+  switch (k.motif) {
+    case 'cerceaux': for (let y = -150; y < 80; y += 44) ctx.fillRect(-160, y, 320, 22); break;
+    case 'bandes': for (let x = -150; x < 160; x += 40) ctx.fillRect(x, -170, 20, 250); break;
+    case 'moitie': ctx.fillRect(back ? -160 : 0, -170, 160, 250); break;
+    case 'chevron': ctx.beginPath(); ctx.moveTo(-160, -120); ctx.lineTo(0, -40); ctx.lineTo(160, -120); ctx.lineTo(160, -86); ctx.lineTo(0, -6); ctx.lineTo(-160, -86); ctx.fill(); break;
+    case 'epaules': ctx.fillRect(-160, -170, 320, 72); break;
+    case 'diagonale': ctx.beginPath(); ctx.moveTo(back ? 160 : -160, -150); ctx.lineTo(back ? 110 : -110, -150); ctx.lineTo(back ? -160 : 160, 40); ctx.lineTo(back ? -160 : 160, 90); ctx.fill(); break;
+  }
+}
+function kitLogo(ctx, txt, x, y, w, h, bg) {
+  if (!txt) return;
+  ctx.save(); ctx.fillStyle = bg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, 4); else ctx.rect(x - w / 2, y - h / 2, w, h); ctx.fill();
+  ctx.fillStyle = kitLum(bg.startsWith('#') ? bg : '#ffffff') > 0.55 ? '#1a1a1a' : '#ffffff';
+  let fs = Math.min(h * 0.62, 15); ctx.font = `700 ${fs}px -apple-system, system-ui, sans-serif`;
+  while (ctx.measureText(txt).width > w - 8 && fs > 6) { fs -= 0.5; ctx.font = `700 ${fs}px -apple-system, system-ui, sans-serif`; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + 0.5); ctx.restore();
+}
+function kitDraw() {
+  const cv = $('kitcv'); if (!cv || !W) return;
+  const dpr = window.devicePixelRatio || 1, Wd = cv.clientWidth || 340, H = Math.round(Math.min(470, Wd * 1.25));
+  if (cv.width !== Math.round(Wd * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, Wd, H);
+  const k = kitDraftInit()[kitSide], cosA = Math.cos(kitAngle), sinA = Math.sin(kitAngle), back = cosA < 0;
+  const sx = Math.max(0.1, Math.abs(cosA)), s = Math.min(Wd / 340, H / 470) * 0.98;
+  // sol et ombre
+  const g0 = ctx.createRadialGradient(Wd / 2, H * 0.93, 4, Wd / 2, H * 0.93, Wd * 0.38); g0.addColorStop(0, 'rgba(0,0,0,.45)'); g0.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g0; ctx.fillRect(0, H * 0.82, Wd, H * 0.18);
+  ctx.save(); ctx.translate(Wd / 2, H * 0.44); ctx.scale(s, s);
+  const depth = 30 * Math.abs(sinA), side = sinA > 0 ? 1 : -1;
+  const sp = (slot) => { const x = RM.slotSponsor(W, slot); return x ? x.nom : null; };
+  const equip = (W.my.sponsors.find((x) => x.type === 'Équipementier') || {}).nom;
+  const pl = W.players[kitPlayer], num = pl ? ({ PG: 1, TA: 2, PD: 3, '2L': 4, '3L': 6, '3C': 8, DM: 9, DO: 10, AI: 11, CE: 12, AR: 15 }[pl.poste] || 10) : 10;
+  const logoBg = kitLum(k.c1) > 0.6 ? '#1a1a1a' : '#ffffff';
+  // chaussettes et jambes
+  for (const lx of [-40, 40]) {
+    ctx.save(); ctx.scale(sx, 1);
+    ctx.fillStyle = '#c9a27e'; ctx.fillRect(lx - 15, 128, 30, 34);
+    ctx.fillStyle = k.bas; ctx.fillRect(lx - 16, 158, 32, 78);
+    ctx.fillStyle = k.c3; ctx.fillRect(lx - 16, 166, 32, 8);
+    ctx.fillStyle = '#16181d'; ctx.beginPath(); ctx.ellipse(lx + (back ? -6 : 6), 242, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // épaisseur (côté visible)
+  if (depth > 1.5) {
+    ctx.save(); ctx.translate(side * 86 * sx, 0); ctx.fillStyle = kitShade(k.c1, 0.55);
+    ctx.beginPath(); ctx.moveTo(0, -136); ctx.lineTo(side * depth, -128); ctx.lineTo(side * depth, 64); ctx.lineTo(0, 62); ctx.fill();
+    ctx.fillStyle = kitShade(k.short, 0.55); ctx.fillRect(side > 0 ? 0 : -depth, 64, depth, 62); ctx.restore();
+  }
+  // short
+  ctx.save(); ctx.scale(sx, 1);
+  ctx.fillStyle = k.short; ctx.beginPath(); ctx.moveTo(-84, 58); ctx.lineTo(84, 58); ctx.lineTo(90, 128); ctx.lineTo(8, 132); ctx.lineTo(0, 104); ctx.lineTo(-8, 132); ctx.lineTo(-90, 128); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = k.c3; ctx.fillRect(-84, 58, 168, 5);
+  if (!back) kitLogo(ctx, sp('short'), -46, 106, 56, 14, kitLum(k.short) > 0.6 ? '#1a1a1a' : '#ffffff');
+  ctx.restore();
+  // maillot
+  ctx.save(); ctx.scale(sx, 1);
+  shirtPath(ctx); ctx.save(); ctx.clip(); kitPattern(ctx, k, back);
+  // col et liserés
+  ctx.fillStyle = k.c3;
+  ctx.beginPath(); ctx.moveTo(110, -40); ctx.lineTo(146, -56); ctx.lineTo(141, -66); ctx.lineTo(106, -50); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-110, -40); ctx.lineTo(-146, -56); ctx.lineTo(-141, -66); ctx.lineTo(-106, -50); ctx.fill();
+  // ombrage (volume)
+  const gl = ctx.createLinearGradient(-90, 0, 90, 0), l = 0.5 + 0.5 * Math.sin(kitAngle + 0.9);
+  gl.addColorStop(0, `rgba(0,0,0,${0.35 - l * 0.15})`); gl.addColorStop(0.45, 'rgba(255,255,255,0.07)'); gl.addColorStop(1, `rgba(0,0,0,${0.2 + l * 0.15})`);
+  ctx.fillStyle = gl; ctx.fillRect(-160, -170, 320, 250);
+  ctx.restore();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; shirtPath(ctx); ctx.stroke();
+  // col
+  ctx.fillStyle = k.c3; ctx.beginPath();
+  if (!back) { ctx.moveTo(-26, -152); ctx.quadraticCurveTo(0, -138, 26, -152); ctx.lineTo(14, -128); ctx.quadraticCurveTo(0, -122, -14, -128); ctx.closePath(); }
+  else { ctx.moveTo(-28, -152); ctx.quadraticCurveTo(0, -144, 28, -152); ctx.lineTo(28, -144); ctx.quadraticCurveTo(0, -136, -28, -144); ctx.closePath(); }
+  ctx.fill();
+  if (!back) {
+    kitLogo(ctx, sp('poitrine'), 0, -66, 120, 34, logoBg);
+    if (equip) kitLogo(ctx, equip.split(' ')[0], 46, -112, 40, 12, logoBg);
+    // écusson simplifié : initiales du club
+    ctx.fillStyle = k.c3; ctx.beginPath(); ctx.moveTo(-58, -124); ctx.lineTo(-30, -124); ctx.lineTo(-30, -108); ctx.quadraticCurveTo(-44, -96, -58, -108); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = k.c1; ctx.font = '800 9px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText((RM.myClub(W).court || 'RC').slice(0, 3).toUpperCase(), -44, -112);
+    kitLogo(ctx, sp('epaules'), -66, -138, 34, 9, logoBg); kitLogo(ctx, sp('epaules'), 66, -138, 34, 9, logoBg);
+    kitLogo(ctx, sp('manche_g'), -124, -76, 34, 11, logoBg); kitLogo(ctx, sp('manche_d'), 124, -76, 34, 11, logoBg);
+    kitLogo(ctx, sp('col'), 0, -24, 60, 11, logoBg);
+  } else {
+    kitLogo(ctx, sp('dos_haut'), 0, -122, 100, 18, logoBg);
+    ctx.fillStyle = kitLum(k.c1) > 0.6 ? '#1a1a1a' : '#ffffff';
+    ctx.font = '700 14px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(pl ? pl.nom.toUpperCase().slice(0, 14) : '', 0, -94);
+    ctx.font = '800 66px -apple-system, system-ui, sans-serif'; ctx.fillText(String(num), 0, -26);
+    kitLogo(ctx, sp('dos_bas'), 0, 30, 92, 16, logoBg);
+    kitLogo(ctx, sp('manche_d'), -124, -76, 34, 11, logoBg); kitLogo(ctx, sp('manche_g'), 124, -76, 34, 11, logoBg);
+  }
+  ctx.restore(); ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = '600 11px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(back ? 'Dos' : 'Face', 10, 18);
+}
+function kitLoop() {
+  cancelAnimationFrame(kitRaf);
+  const cv = $('kitcv'); if (!cv) return;
+  let last = performance.now();
+  const tick = (t) => {
+    if (!$('kitcv') || UI.screen !== 'marque') return;
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (kitAuto && !kitDrag) kitAngle += dt * 0.9;
+    kitDraw();
+    if (kitAuto || kitDrag) kitRaf = requestAnimationFrame(tick);
+  };
+  kitRaf = requestAnimationFrame(tick);
+}
+AFTER.marque = () => {
+  const cv = $('kitcv'); if (!cv) return;
+  cv.style.touchAction = 'pan-y';
+  cv.onpointerdown = (e) => { kitDrag = { x: e.clientX, a: kitAngle }; cv.setPointerCapture(e.pointerId); kitLoop(); };
+  cv.onpointermove = (e) => { if (!kitDrag) return; kitAngle = kitDrag.a + (e.clientX - kitDrag.x) / 70; kitDraw(); };
+  cv.onpointerup = cv.onpointercancel = () => { kitDrag = null; };
+  kitDraw(); kitLoop();
+};
+
+</script>
+<script>
+// Écran « Communication » : créateurs de contenu, médias du club, historique
+UI.comTab = UI.comTab || 'createurs';
+function setComTab(t) { UI.comTab = t; render(); }
+S.com = () => {
+  const C = RM.comInit(W), tab = UI.comTab;
+  const h = C.hist, prev = h.length > 4 ? h[h.length - 5][1] : null;
+  const head = `<h2>Communication</h2><div class="sub">Fais parler du club : plus d'abonnés, c'est plus de ferveur, des partenaires qui paient mieux et une boutique qui vend plus.</div>
+  <div class="kpis"><div class="card"><div class="mut small">Abonnés du club (tous réseaux)</div><div class="big">${Math.round(C.abonnes).toLocaleString('fr-FR')} k</div>${prev != null ? `<div class="tiny" style="color:${C.abonnes >= prev ? 'var(--green)' : 'var(--red)'}">${C.abonnes >= prev ? '+' : ''}${Math.round(C.abonnes - prev)} k en un mois</div>` : ''}</div>
+  <div class="card"><div class="mut small">Ferveur des supporters</div><div class="big">${Math.round(W.my.fans)}</div></div><div class="card"><div class="mut small">Image du club</div><div class="big">${W.my.media ? Math.round(W.my.media.image) : '–'}</div></div><div class="card"><div class="mut small">Bonus sur partenaires et boutique</div><div class="big">+${Math.max(0, Math.round(RM.comBonus(W) * 100))} %</div></div></div>
+  ${tabs(tab, [['createurs', 'Créateurs de contenu'], ['medias', 'Médias du club'], ['historique', 'Historique']], 'setComTab')}`;
+  if (tab === 'medias') return head + `<div class="grid g2" style="margin-top:12px">${RM.MEDIAS_CLUB.map(([k, lib, lanc, mois, ab, txt]) => {
+    const on = k === 'docu' ? C.docu && W.date <= C.docu.fin : C.medias[k];
+    const fait = k === 'docu' && C.docu && C.docu.saison === W.season.year;
+    return `<div class="card"><div class="tog" style="border:0;padding:0"><div style="flex:1"><b>${esc(lib)}</b><div class="mut tiny">${esc(txt)}</div><div class="tiny" style="margin-top:4px">${lanc ? 'Lancement ' + fk(lanc) : 'Pas de coût de lancement'}${mois ? ' · ' + fk(mois) + ' par mois' : ''}${ab ? ' · ≈ +' + ab + ' k abonnés par semaine' : ''}</div></div>
+    ${k === 'docu' ? `<button class="btn sm pri" ${fait ? 'disabled' : ''} onclick="toast(esc(RM.setMediaClub(W,'docu',true)));render()">${on ? 'Tournage en cours' : fait ? 'Déjà tourné' : 'Lancer le tournage'}</button>` : `<button class="sw ${on ? 'on' : ''}" aria-label="${esc(lib)}" onclick="toast(esc(RM.setMediaClub(W,'${k}',${!on})));render()"></button>`}</div>${k === 'docu' && on ? `<div class="small" style="margin-top:6px;color:var(--gold)">Les caméras sont au vestiaire jusqu'au ${RM.fdate(C.docu.fin)}.</div>` : ''}</div>`;
+  }).join('')}</div>`;
+  if (tab === 'historique') return head + `<div class="card" style="margin-top:12px"><h3>Vidéos publiées</h3>${C.collabs.length ? C.collabs.map((c) => `<div class="li"><span class="dot" style="background:${c.flop ? 'var(--red)' : 'var(--green)'};margin-top:6px"></span><div style="flex:1"><div class="small">${esc(c.txt)}</div><div class="mut tiny">${RM.fdate(c.date)}</div></div></div>`).join('') : '<div class="mut small">Aucune collaboration pour l\'instant.</div>'}</div>`;
+  const recent = C.collabs.some((c) => RM.addDays(c.date, 7) > W.date);
+  return head + `${recent ? '<div class="warnbox" style="margin-top:12px">Une vidéo a déjà été tournée cette semaine. Le groupe a besoin de calme : la prochaine, ce sera la semaine prochaine.</div>' : ''}
+  <div class="grid g2" style="margin-top:12px">${RM.INFLUENCEURS.map(([k, nom, txt, aud, ton, prix, fia]) => `<div class="card ${k === 'rot' ? 'featured' : ''}"><div class="row" style="gap:10px"><span class="infav" style="background:hsl(${[...nom].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 360},55%,42%)">${esc(nom.replace(/[^A-Za-zÀ-ÿ ]/g, '').split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span><div style="flex:1"><b>${esc(nom)}</b><div class="mut tiny">${esc(txt)}</div></div></div>
+    <div class="row small" style="gap:12px;margin-top:8px;flex-wrap:wrap"><span>Audience <b>${RM.audienceTxt(aud)}</b></span><span>Prix <b>${fk(prix)}</b></span><span>Fiabilité ${stars(fia * 5, fia * 5, 11)}</span></div>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm pri" ${recent ? 'disabled' : ''} onclick="collabModal('${k}')">Proposer une vidéo</button></div></div>`).join('')}</div>
+  <div class="mut tiny" style="margin-top:8px">Les audiences sont des niveaux du jeu. Un format qui colle au ton du créateur marche mieux ; un créateur humoriste peut aussi déraper.</div>`;
+};
+function collabModal(ik) {
+  const I = RM.INFLUENCEURS.find((x) => x[0] === ik);
+  modal(`<h2>Vidéo avec ${esc(I[1])}</h2><div class="mut small">Choisis le format. L'estimation tient compte du ton du créateur et de ton public déjà touché.</div>
+  <div style="margin-top:10px">${RM.FORMATS.map(([fk2, lib, nj]) => { const e = RM.impactCollab(W, ik, fk2); return `<div class="li"><div style="flex:1"><b>${esc(lib)}</b>${e.aff ? ' <span class="tiny" style="color:var(--green)">colle à son style</span>' : ''}<div class="mut tiny">≈ +${e.abonnes} k abonnés · ferveur +${e.fans} · image +${e.image}${nj ? ` · ${nj} joueur${nj > 1 ? 's' : ''} mobilisé${nj > 1 ? 's' : ''} (fatigue +${e.fat})` : ''} · risque de polémique ${e.risque} %</div></div><button class="btn sm pri" onclick="toast(esc(RM.collab(W,'${ik}','${fk2}')));closeModal();render()">Tourner (${fk(e.cout)})</button></div>`; }).join('')}</div>
+  <div class="mut tiny" style="margin-top:8px">Les joueurs mobilisés sont les plus connus de l'effectif disponibles. Leur notoriété augmente un peu.</div>
+  <div class="row" style="margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>`);
+}
+
+</script>
+<script>
+// Assistant toujours présent : bouton flottant + panneau (à faire, questions rapides)
+UI.achat = UI.achat || [];
+function assistantNom() { const s = RM.staff(W, 'adjoint'); return s ? s.nom : 'Ton bras droit'; }
+function renderAssistant() {
+  let b = $('abtn');
+  if (!b) {
+    b = document.createElement('button'); b.id = 'abtn'; b.setAttribute('aria-label', 'Assistant'); b.onclick = () => assistantToggle();
+    document.body.appendChild(b);
+    const p = document.createElement('aside'); p.id = 'apanel'; document.body.appendChild(p);
+  }
+  if (!W) { b.style.display = 'none'; assistantToggle(false); return; }
+  b.style.display = '';
+  const L = RM.conseils(W), urg = L.filter((c) => c.p === 1).length;
+  b.innerHTML = `${ic('chat', 24)}${urg ? `<span class="badge">${urg}</span>` : L.length ? '<span class="dotb"></span>' : ''}`;
+  if (document.body.classList.contains('aopen')) renderAPanel(L);
+}
+function renderAPanel(L) {
+  L = L || RM.conseils(W);
+  const s = RM.staff(W, 'adjoint');
+  const col = ['', 'var(--red)', 'var(--orange)', 'var(--blue)'];
+  $('apanel').innerHTML = `<div class="ahead"><div class="aav">${ic('chat', 20)}</div><div style="flex:1"><b>${esc(assistantNom())}</b><div class="mut tiny">${s ? 'Entraîneur adjoint · ' + s.niv + '/20' : 'Poste d\'adjoint vacant'} · t'aide à ne rien oublier</div></div><button class="btn sm ghost" onclick="assistantToggle(false)" aria-label="Fermer">✕</button></div>
+  <div class="abody">
+    <div class="ah3">À faire maintenant ${L.length ? `<span class="mut tiny">${L.length}</span>` : ''}</div>
+    ${L.length ? L.slice(0, 6).map((c, i) => `<div class="acard" style="border-left-color:${col[c.p]}"><div class="row" style="gap:8px;align-items:flex-start"><span style="color:${col[c.p]}">${ic(c.ic, 16)}</span><div style="flex:1"><b>${esc(c.titre)}</b><div class="small mut2">${c.texte}</div>
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${c.act ? `<button class="btn sm pri" onclick="assistantDo(${i},'act')">${esc(c.act[0])}</button>` : ''}${c.go ? `<button class="btn sm" onclick="assistantDo(${i},'go')">${esc(c.go[0])}</button>` : ''}</div></div></div></div>`).join('') : '<div class="mut small">Rien d\'urgent. Tu peux avancer dans le calendrier.</div>'}
+    <div class="ah3" style="margin-top:14px">Pose-moi une question</div>
+    <div class="achat">${UI.achat.map(([q, r]) => `<div class="aq">${esc(q)}</div><div class="ar">${r}</div>`).join('')}</div>
+    <div class="achips">${RM.assistantSujets.map(([k, q]) => `<button class="chipq" onclick="assistantAsk('${k}')">${esc(q)}</button>`).join('')}</div>
+  </div>`;
+  const ch = $('apanel').querySelector('.achat'); if (ch && UI.achat.length) ch.lastElementChild.scrollIntoView({ block: 'nearest' });
+}
+function assistantToggle(on) {
+  const open = on === undefined ? !document.body.classList.contains('aopen') : on;
+  document.body.classList.toggle('aopen', open);
+  if (open) { menuToggle(false); renderAPanel(); }
+}
+function assistantAsk(k) {
+  const q = (RM.assistantSujets.find((x) => x[0] === k) || [k, k])[1];
+  UI.achat.push([q, RM.assistantRepond(W, k)]); if (UI.achat.length > 8) UI.achat.shift();
+  renderAPanel();
+}
+function assistantDo(i, kind) {
+  const c = RM.conseils(W)[i]; if (!c) return;
+  if (kind === 'go') {
+    assistantToggle(false);
+    const g = c.go[1]; if (g.startsWith('joueur:')) fiche(+g.slice(7)); else go(g);
+    return;
+  }
+  // l'action est une expression connue (générée par RM.conseils), jamais un texte saisi
+  new Function(c.act[1])();
+  render();
+}
+function assistantAct(a, k) {
+  if (a === 'sortie') toast(esc(RM.sortieEquipe(W)));
+  if (a === 'deleg') { RM.setDelegue(W, k, true); toast('C\'est noté, je m\'en occupe désormais.'); }
+}
+// l'assistant se met à jour à chaque affichage
+const _renderSansAssistant = render;
+render = function () { _renderSansAssistant(); renderAssistant(); };
 
 </script>
 </body>
