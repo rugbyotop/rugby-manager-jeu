@@ -3257,7 +3257,10 @@ window.PHOTOS = {};
     const baseMult = (1 + 0.06 * RM.il(W, 'entrainement')) * pm;
     for (const p of RM.squad(W, W.my.club)) {
       if (p.blessure) { p.forme = clamp(p.forme - 0.5, 20, 100); continue; }
-      if (p.prete) continue;
+      if (p.prete) { // prêté : il s'entraîne avec son club d'accueil (staff d'autant meilleur que le club est fort)
+        if (S.some((s) => s.foc) && RM.trainPret) RM.trainPret(W, p);
+        continue;
+      }
       let charge = 0;
       for (const s of S) {
         if ((s.avants && !RM.AVANTS.includes(p.poste)) || (s.arrieres && RM.AVANTS.includes(p.poste))) continue;
@@ -4300,6 +4303,7 @@ window.PHOTOS = {};
     // prêtés : temps de jeu selon leur niveau face à celui de leur club d'accueil
     for (const p of Object.values(W.players)) {
       if (p.club !== W.my.club || !p.prete || p.blessure) continue;
+      if (RM.pretFondeJoue && RM.pretFondeJoue(W, p)) continue; // il joue les vrais matchs de mon club fondé
       const c = RM.club(W, p.prete.club), o = RM.ovr(p);
       if (!p.prete.ovr0) p.prete.ovr0 = o; // prêt d'avant cette version
       const ps = p.pretSt = p.pretSt || { club: c.id, mj: 0, tit: 0, min: 0, essais: 0, pts: 0, notes: [] };
@@ -4309,8 +4313,7 @@ window.PHOTOS = {};
       const ess = RM.R() < essaiChance(p.poste) * min / 80 ? 1 : 0;
       ps.mj++; if (tit) ps.tit++; ps.min += min; ps.essais += ess; ps.pts += ess * 5; ps.notes.push(note); if (ps.notes.length > 40) ps.notes.shift();
       // progresser en jouant : un peu plus vite qu'à l'entraînement seul, surtout s'il joue bien
-      const g = Math.max(0, p.pa - o) * 0.006 * (min / 80) * (0.6 + note / 12) * (RM.pretNiveau ? RM.pretNiveau(c, o) : 1);
-      for (const [k] of RM.ATTRS) p.a[k] = RM.r2(clamp(p.a[k] + g / 5 * (0.6 + RM.R() * 0.8), 1, 20));
+      RM.progresPret(W, p, c, min, note);
       p.moral = clamp(p.moral + (tit ? 1 : -0.3), 0, 100);
       if (RM.chance(0.012 * min / 80 * (p.fragil / 10))) RM.blesser(W, p, 'en match (prêt)');
     }
@@ -4336,6 +4339,18 @@ window.PHOTOS = {};
   };
   // le niveau du club d'accueil compte : jouer plus haut fait progresser plus vite, jouer plus bas moins vite
   RM.pretNiveau = (c, o) => clamp(1 + ((c.force || o) - o) / 40, 0.7, 1.35);
+  // entraînement quotidien d'un prêté (pro) dans son club d'accueil : travail général de son poste
+  RM.trainPret = (W, p) => {
+    const c = RM.club(W, p.prete.club); if (!c) return;
+    const foc = {}, B = (globalThis.RugbyEngine && RugbyEngine.BASE[p.poste]) || {};
+    for (const [k] of RM.ATTRS) if (B[k] !== undefined) foc[k] = 0.35;
+    RM.trainPlayer(W, p, foc, clamp(0.85 + ((c.force || 50) - RM.ovr(p)) / 60, 0.65, 1.15));
+  };
+  // progression liée aux matchs joués en prêt
+  RM.progresPret = (W, p, c, min, note) => {
+    const o = RM.ovr(p), g = Math.max(0, p.pa - o) * 0.006 * (min / 80) * (0.6 + note / 12) * RM.pretNiveau(c, o);
+    for (const [k] of RM.ATTRS) p.a[k] = RM.r2(clamp(p.a[k] + g / 5 * (0.6 + RM.R() * 0.8), 1, 20));
+  };
   RM.rappelPret = (W, pid) => {
     const p = W.players[pid]; if (!p || !p.prete) return 'Ce joueur n\'est pas prêté.';
     const ps = p.pretSt; if (ps && ps.mj) p.carriere.push({ saison: W.season.year + '-' + String(W.season.year + 1).slice(2), club: RM.club(W, ps.club).court + ' (prêt)', mj: ps.mj, tit: ps.tit, essais: ps.essais, pts: ps.pts, note: RM.r1(RM.avg(ps.notes)), ovr: RM.ovr(p) });
@@ -9112,6 +9127,17 @@ window.PHOTOS = {};
   };
   const all0 = RM.allegerClub;
   RM.allegerClub = (W, c) => { if (W.my && c.id === W.my.clubPerso && c.id !== W.my.club) return; return all0(W, c); };
+  // joueurs que je prête à mon club fondé : ils font partie de son groupe
+  RM.pretesFonde = (W) => { const c = RM.clubFonde && RM.clubFonde(W); return c ? Object.values(W.players).filter((p) => p.prete && p.prete.club === c.id && p.club === W.my.club) : []; };
+  RM.pretFondeJoue = (W, p) => { const c = RM.clubFonde && RM.clubFonde(W); return !!(c && DIVS_OK(c.div) && p.prete && p.prete.club === c.id && W.season.fonde && W.season.fonde.club === c.id); };
+  // composition du club fondé, prêtés compris (le temps du calcul, ils comptent comme joueurs du club)
+  RM.lineupFonde = (W) => {
+    const c = RM.clubFonde(W); if (!c) return [];
+    const P = RM.pretesFonde(W).filter((p) => !p.jeune || p.age >= 17);
+    const sauve = P.map((p) => [p, p.club, p.jeune, p.prete]);
+    for (const p of P) { p.club = c.id; p.jeune = null; p.prete = null; }
+    try { return RM.autoLineup(W, c.id) || []; } finally { for (const [p, cl, j, pr] of sauve) { p.club = cl; p.jeune = j; p.prete = pr; } }
+  };
   // ---------- calendrier aller-retour (méthode du cercle) ----------
   const tours = (ids) => {
     const L = ids.slice(); if (L.length % 2) L.push(null);
@@ -9142,7 +9168,8 @@ window.PHOTOS = {};
   // ---------- une journée ----------
   const essaisDe = (pts) => { let e = Math.max(0, Math.round((pts - RM.rnd(3, 9)) / 6.2)); return Math.min(e, Math.floor(pts / 5)); };
   const jouerMatch = (W, F, x) => {
-    const fh = RM.club(W, x.h).force + 2.5, fa = RM.club(W, x.a).force, d = (fh - fa) / 4.5;
+    const fo = (id) => RM.club(W, id).force + (id === F.club ? (F.renfort || 0) : 0);
+    const fh = fo(x.h) + 2.5, fa = fo(x.a), d = (fh - fa) / 4.5;
     x.sh = Math.max(0, Math.round(19 + d * 3.2 + RM.gauss(8))); x.sa = Math.max(0, Math.round(17 - d * 3.2 + RM.gauss(8)));
     x.eh = essaisDe(x.sh); x.ea = essaisDe(x.sa);
     const th = F.T[x.h], ta = F.T[x.a];
@@ -9155,17 +9182,21 @@ window.PHOTOS = {};
   };
   // stats des joueurs du club fondé : le XV et le banc du jour
   const statsFonde = (W, c, x) => {
-    const L = RM.autoLineup(W, c.id); if (!L) return;
+    const L = RM.lineupFonde(W); if (!L) return;
     const pour = x.h === c.id ? x.sh : x.sa, contre = x.h === c.id ? x.sa : x.sh, ess = x.h === c.id ? x.eh : x.ea;
     const tit = L.slice(1, 16).map((id) => W.players[id]).filter(Boolean), banc = L.slice(16, 24).map((id) => W.players[id]).filter(Boolean);
     const marq = []; for (let i = 0; i < ess; i++) { const p = RM.pick(tit.filter((q) => ['AI', 'AR', 'CE', '3L', '3C', 'TA', 'DM'].includes(q.poste)) || tit); if (p) marq.push(p.id); }
     for (const p of tit.concat(banc)) {
-      const t = tit.includes(p), st = p.st = p.st || {};
+      const t = tit.includes(p), pr = p.prete && p.prete.club === c.id, st = pr ? (p.pretSt = p.pretSt || { club: c.id, mj: 0, tit: 0, min: 0, essais: 0, pts: 0, notes: [] }) : (p.st = p.st || {});
       st.mj = (st.mj || 0) + 1; if (t) st.tit = (st.tit || 0) + 1; st.min = (st.min || 0) + (t ? RM.rnd(60, 80) : RM.rnd(10, 30));
       const e = marq.filter((id) => id === p.id).length; st.essais = (st.essais || 0) + e; st.pts = (st.pts || 0) + e * 5;
       const note = RM.r1(clamp(6 + (pour - contre) / 25 + e * 0.6 + RM.gauss(0.7), 3, 9.5));
-      st.noteSum = (st.noteSum || 0) + note; p.notes = (p.notes || []).concat(note).slice(-20);
+      st.noteSum = (st.noteSum || 0) + note;
+      if (pr) { st.notes = (st.notes || []).concat(note).slice(-40); RM.progresPret(W, p, c, t ? 70 : 20, note); p.moral = clamp(p.moral + (t ? 1 : -0.3), 0, 100); }
+      else p.notes = (p.notes || []).concat(note).slice(-20);
     }
+    // les prêtés qui ne jouent pas ce week-end
+    for (const p of RM.pretesFonde(W)) if (!tit.includes(p) && !banc.includes(p)) p.moral = clamp(p.moral - 0.3, 0, 100);
     x.marq = marq;
   };
   const tick = (W) => {
@@ -9175,6 +9206,9 @@ window.PHOTOS = {};
     for (const j of F.J) {
       if (j.date > W.date) break;
       if (j.m[0] && j.m[0].sh != null) continue;
+      // renfort apporté par mes prêtés titulaires (le niveau du club ne tient compte que de son propre effectif)
+      { const L = RM.lineupFonde(W), r = L.slice(1, 16).map((id) => W.players[id]).filter((p) => p && p.prete && p.prete.club === c.id);
+        F.renfort = Math.min(8, r.reduce((s, p) => s + Math.max(0, RM.ovr(p) - c.force) / 12, 0)); }
       for (const x of j.m) { jouerMatch(W, F, x); if (x.h === c.id || x.a === c.id) statsFonde(W, c, x); }
     }
   };
@@ -14609,18 +14643,16 @@ S.clubfonde = () => {
     <div class="card"><h3>Prochain match</h3>${pm ? `<div class="row" style="gap:10px">${crest(adv(pm), 30)}<span style="flex:1">${pm.h === c.id ? 'contre' : 'à'} ${esc(adv(pm).nom)}</span><span class="mut small">${RM.fdate(prochain.date)}</span></div>` : '<div class="mut small">Saison terminée.</div>'}</div></div>
     <div style="height:12px"></div>${tabs(cfTab, [['equipe', 'Équipe alignée'], ['effectif', 'Effectif'], ['classement', 'Classement'], ['resultats', 'Résultats'], ['gestion', 'Gestion']], 'setCfTab')}`;
   let body = '';
-  const sq = RM.squad(W, c.id).filter((p) => !p.jeune);
-  const tag = (p) => p.kid ? ' <span class="tag" title="Ton enfant">fils</span>' : p.prete && p.club === W.my.club ? ' <span class="tag">prêté</span>' : '';
+  const pretes = RM.pretesFonde(W), sq = RM.squad(W, c.id).filter((p) => !p.jeune).concat(pretes);
+  const tag = (p) => (p.kid ? ' <span class="tag" title="Ton enfant">fils</span>' : '') + (p.prete && p.club === W.my.club ? ` <span class="tag" style="background:rgba(10,132,255,.18);color:#7cc0ff" title="Prêté par ${esc(RM.myClub(W).nom)}">prêté</span>` : '');
   if (cfTab === 'equipe') {
-    const L = RM.autoLineup(W, c.id) || [];
+    const L = RM.lineupFonde(W);
     const ligne = (n) => { const p = W.players[L[n]]; return p ? `<div class="li nrow" onclick="fiche(${p.id})"><span class="num" style="width:26px">${n}</span>${posTag(RM.slotPoste(n))}<span style="flex:1">${esc(RM.nm(p))}${tag(p)}</span>${badgeN(RM.ovr(p))}</div>` : ''; };
-    // les joueurs que je lui ai prêtés figurent aussi dans l'équipe du jour
-    const pretes = Object.values(W.players).filter((p) => p.club === W.my.club && p.prete && p.prete.club === c.id);
     body = `<div class="grid g2"><div class="card"><h3>XV de départ</h3>${Array.from({ length: 15 }, (_, i) => ligne(i + 1)).join('')}</div><div class="card"><h3>Remplaçants</h3>${Array.from({ length: 8 }, (_, i) => ligne(i + 16)).join('')}
-      ${pretes.length ? `<h3 style="margin-top:12px">Prêtés par ${esc(RM.myClub(W).nom)}</h3>${pretes.map((p) => { const s = p.pretSt || { mj: 0, essais: 0, notes: [] }; return `<div class="li nrow" onclick="fiche(${p.id})">${posTag(p.poste)}<span style="flex:1">${esc(RM.nm(p))}</span><span class="mut tiny">${s.mj} match${s.mj > 1 ? 's' : ''} · ${s.essais} essai${s.essais > 1 ? 's' : ''}</span></div>`; }).join('')}` : ''}
+      ${pretes.length ? `<h3 style="margin-top:12px">Prêtés par ${esc(RM.myClub(W).nom)}</h3>${pretes.map((p) => { const s = p.pretSt || { mj: 0, essais: 0, notes: [] }, o0 = p.prete.ovr0 || RM.ovr(p), d = RM.ovr(p) - o0, place = L.indexOf(p.id); return `<div class="li nrow" onclick="fiche(${p.id})">${posTag(p.poste)}<span style="flex:1">${esc(RM.nm(p))}<div class="mut tiny">${place >= 1 && place <= 15 ? 'titulaire' : place >= 16 ? 'remplaçant' : RM.enSelection(p) ? 'en sélection nationale' : p.blessure ? 'blessé' : 'pas sur la feuille'} · ${s.mj} match${s.mj > 1 ? 's' : ''} · ${s.essais} essai${s.essais > 1 ? 's' : ''}</div></span>${badgeN(RM.ovr(p))}<span class="tiny" style="width:52px;text-align:right;color:${d > 0 ? 'var(--green)' : 'inherit'}">${d > 0 ? '+' : ''}${d} depuis<br>le prêt</span></div>`; }).join('')}` : ''}
       <div class="mut tiny" style="margin-top:8px">C'est l'entraîneur du club qui compose l'équipe. Quand tu reprendras les commandes, tu auras toute l'interface.</div></div></div>`;
   } else if (cfTab === 'effectif') {
-    body = `<div class="card" style="overflow:auto"><table class="tbl"><thead><tr><th>Joueur</th><th>Poste</th><th>Âge</th><th>Note</th><th>Matchs</th><th>Essais</th><th>Note moy.</th></tr></thead><tbody>${sq.sort((a, b) => RM.ovr(b) - RM.ovr(a)).map((p) => { const s = p.st || {}; return `<tr class="nrow" onclick="fiche(${p.id})"><td>${esc(RM.nm(p))}${tag(p)}</td><td>${posTag(p.poste)}</td><td>${p.age}</td><td>${badgeN(RM.ovr(p))}</td><td>${s.mj || 0}</td><td>${s.essais || 0}</td><td>${s.mj ? (s.noteSum / s.mj).toFixed(1) : '–'}</td></tr>`; }).join('')}</tbody></table></div>`;
+    body = `<div class="card" style="overflow:auto"><table class="tbl"><thead><tr><th>Joueur</th><th>Poste</th><th>Âge</th><th>Note</th><th>Matchs</th><th>Essais</th><th>Note moy.</th></tr></thead><tbody>${sq.sort((a, b) => RM.ovr(b) - RM.ovr(a)).map((p) => { const s = (p.prete && p.club === W.my.club ? p.pretSt : p.st) || {}; return `<tr class="nrow" onclick="fiche(${p.id})"><td>${esc(RM.nm(p))}${tag(p)}</td><td>${posTag(p.poste)}</td><td>${p.age}</td><td>${badgeN(RM.ovr(p))}</td><td>${s.mj || 0}</td><td>${s.essais || 0}</td><td>${s.mj ? (s.noteSum ? (s.noteSum / s.mj).toFixed(1) : s.notes && s.notes.length ? (s.notes.reduce((a, b) => a + b, 0) / s.notes.length).toFixed(1) : '–') : '–'}</td></tr>`; }).join('')}</tbody></table></div>`;
   } else if (cfTab === 'classement') {
     body = `<div class="card" style="overflow:auto"><h3>${esc(lg)}</h3><table class="tbl"><thead><tr><th>#</th><th>Club</th><th>J</th><th>G</th><th>N</th><th>P</th><th>Diff.</th><th>Pts</th></tr></thead><tbody>${T.map((t, i) => { const k = RM.club(W, t.id); return `<tr style="${t.id === c.id ? 'font-weight:700;background:rgba(48,213,200,.10)' : ''}"><td>${i + 1}</td><td><span class="row" style="gap:6px">${crest(k, 20)}${esc(k.nom)}</span></td><td>${t.J}</td><td>${t.G}</td><td>${t.N}</td><td>${t.P}</td><td>${t.pp - t.pc > 0 ? '+' : ''}${t.pp - t.pc}</td><td><b>${t.pts}</b></td></tr>`; }).join('')}</tbody></table><div class="mut tiny" style="margin-top:6px">Les 2 premiers montent, les 2 derniers descendent.</div></div>`;
   } else if (cfTab === 'resultats') {
