@@ -9184,7 +9184,11 @@ window.PHOTOS = {};
     const P = RM.pretesFonde(W).filter((p) => !p.jeune || p.age >= 17);
     const sauve = P.map((p) => [p, p.club, p.jeune, p.prete]);
     for (const p of P) { p.club = c.id; p.jeune = null; p.prete = null; }
-    try { return RM.autoLineup(W, c.id) || []; } finally { for (const [p, cl, j, pr] of sauve) { p.club = cl; p.jeune = j; p.prete = pr; } }
+    // chacun d'abord à son poste (ou à un poste qu'il sait jouer) : en Fédérale, un bon joueur hors poste
+    // dépasse encore les titulaires du club, mais l'entraîneur ne l'y met pas pour autant
+    const natif = (p, poste) => p.poste === poste || (p.postes2 || []).includes(poste);
+    const score = (p, poste) => RM.ovrSlot(p, poste) - (natif(p, poste) ? 0 : 25) - Math.max(0, p.fatigue - 55) / 3 + (p.forme - 70) / 12;
+    try { return RM.autoLineup(W, c.id, null, score) || []; } finally { for (const [p, cl, j, pr] of sauve) { p.club = cl; p.jeune = j; p.prete = pr; } }
   };
   // ---------- calendrier aller-retour (méthode du cercle) ----------
   const tours = (ids) => {
