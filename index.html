@@ -3592,8 +3592,8 @@ window.PHOTOS = {};
       p.moral = clamp(p.moral + sit[1] * 0.5, 0, 100);
     }
     // jeune prêt à intégrer le groupe
-    const pret = RM.youth(W).find((y) => y.age >= 18 && RM.ovr(y) >= 63 && !open('jeune', y.id) && !y.signale);
-    if (pret) { pret.signale = true; RM.mail(W, 'Formation', RM.staffNom(W, 'formation'), `${RM.nm(pret)} frappe à la porte`, `${RM.nm(pret)} (${pret.age} ans, ${RM.POSTES[pret.poste].toLowerCase()}) domine chez les ${pret.jeune}. Note ${RM.ovr(pret)}, potentiel estimé élevé. Il est prêt à s'entraîner avec les professionnels.`, [['Lui offrir un contrat pro', 'promouvoir:' + pret.id], ['Le prêter en Division 2', 'preter:' + pret.id], ['Attendre encore', 'ignorer:']], { k: 'jeune', pid: pret.id }); }
+    const pret = RM.youth(W).find((y) => y.age >= 18 && RM.ovr(y) >= 63 && !y.prete && !open('jeune', y.id) && !y.signale);
+    if (pret) { pret.signale = true; RM.mail(W, 'Formation', RM.staffNom(W, 'formation'), `${RM.nm(pret)} frappe à la porte`, `${RM.nm(pret)} (${pret.age} ans, ${RM.POSTES[pret.poste].toLowerCase()}) domine chez les ${pret.jeune}. Note ${RM.ovr(pret)}, potentiel estimé élevé. Il est prêt à s'entraîner avec les professionnels.`, [['Lui offrir un contrat pro', 'promouvoir:' + pret.id], ['Le prêter (choisir le club)', 'preter:' + pret.id], ['Attendre encore', 'ignorer:']], { k: 'jeune', pid: pret.id }); }
     // événement partenaire
     if (RM.chance(0.18)) {
       const i = RM.rnd(0, W.my.sponsors.length - 1), s = W.my.sponsors[i];
@@ -3889,6 +3889,28 @@ window.PHOTOS = {};
     if (p.club !== W.my.club) W.my.know[p.id] = clamp((W.my.know[p.id] || 5) + 5, 0, 100);
     return { etat: 'refus', msg: `${RM.nm(p)} n'est pas intéressé par ce projet.` };
   };
+  // jauge d'intérêt affichée pendant la négociation : même calcul que la réponse du joueur,
+  // avec une marge d'erreur qui dépend du directeur sportif (un bon DS lit mieux l'agent)
+  RM.jaugeOffre = (W, pid, off) => {
+    const p = W.players[pid], mine = p.club === W.my.club, bloque = [];
+    if (!mine) {
+      if (off.type === 'immediat' && !RM.fenetre(W) && !(p.club === null && RM.jokerPossible(W))) bloque.push('Hors période de mutation : transfert immédiat impossible.');
+      if (off.type === 'precontrat' && p.contrat && p.contrat.fin > W.season.year + 1 && p.club) bloque.push('Pré-contrat impossible : son contrat ne finit pas cette saison.');
+      const prix = off.type === 'precontrat' ? 0 : RM.prixClub(W, p);
+      if (prix > 0 && (off.indem || 0) < prix) bloque.push(`Son club veut au moins ${RM.fk(prix)} d'indemnité.`);
+      if ((off.indem || 0) > W.my.cash) bloque.push('Trésorerie insuffisante pour l\'indemnité.');
+    }
+    const masse = RM.masse(W) - (mine && p.contrat ? p.contrat.salaire : 0) + off.salaire;
+    if (masse > RM.capOf(W) && off.type !== 'precontrat') bloque.push(`Masse salariale au-dessus du plafond (${RM.fk(masse)}).`);
+    const sk = RM.sk(W, 'ds'), dsx = (sk - 1) * 20, ds = Math.round(dsx), score = RM.interet(W, p, off) + dsx; // même calcul exact que RM.offrir
+    const dem = RM.demandeSalaire(W, p), att = RM.ROLE_RANG[RM.roleAttendu(W, p)], pro = RM.ROLE_RANG[off.role || 'Rotation'];
+    const f = { salaire: Math.round((off.salaire / dem - 1) * 110), prime: Math.round((off.prime || 0) / 10), role: (att - pro) * 9, duree: Math.round(p.age >= 30 ? (off.ans - 1.5) * 6 : (off.ans >= 4 ? -4 : 0)) };
+    f.club = Math.round(score - dsx) - f.salaire - f.prime - f.role - f.duree;
+    const marge = Math.round(2 + (1.3 - sk) / 0.6 * 14); // de ±2 (DS 20/20) à ±16 (pas de DS)
+    const lu = clamp(Math.round(score + (RM.hash(pid + ':' + W.date.slice(0, 7)) - 0.5) * marge), 0, 100);
+    const etat = bloque.length ? 'bloque' : lu >= 60 ? 'ok' : lu >= 38 ? 'hesite' : 'non';
+    return { score: Math.round(score * 100) / 100, lu, marge, etat, bloque, f, ds, dem };
+  };
   RM.signer = (W, p, off) => {
     const old = p.club, me = RM.myClub(W);
     const debut = off.type === 'precontrat' ? W.season.year + 1 : W.season.year; // un pré-contrat commence au 1er juillet suivant
@@ -3987,6 +4009,8 @@ window.PHOTOS = {};
     // un club où il jouera : un Division 2 dont le niveau est proche du sien (ou celui choisi)
     const c = clubId ? RM.club(W, clubId) : W.clubs.filter((x) => x.div === 2).map((x) => [x, Math.abs(x.force - 2 - o) + RM.R() * 4]).sort((a, b) => a[1] - b[1])[0][0];
     p.prete = { club: c.id, fin: W.season.year + 1, debut: W.date, ovr0: o };
+    // les messages encore ouverts sur ce joueur (« frappe à la porte »…) n'ont plus lieu d'être
+    for (const m of W.inbox || []) if (!m.fait && m.pid === p.id && (m.k === 'jeune' || m.cat === 'Formation')) { m.fait = true; m.lu = true; m.reponse = `Prêté à ${c.nom}.`; }
     p.pretSt = { club: c.id, mj: 0, tit: 0, min: 0, essais: 0, pts: 0, notes: [] };
     const ch = clamp(0.55 + (o - c.force + 3) / 18, 0.15, 0.95);
     return `${RM.nm(p)} est prêté à ${c.nom}${c.id === W.my.clubPerso ? ' (ton club fondé)' : ''} jusqu'à la fin de la saison. ${ch >= 0.7 ? 'Il devrait jouer presque chaque week-end.' : ch >= 0.45 ? 'Il devrait jouer un match sur deux environ.' : 'Il devra gagner sa place : le temps de jeu n\'est pas garanti.'}`;
@@ -4236,7 +4260,7 @@ window.PHOTOS = {};
       for (let i = 0; i < manque; i++) {
         const have = (q) => RM.squad(W, W.my.club).filter((p) => p.poste === q).length;
         const poste = Object.keys(RM.SQUAD_DIST).sort((a, b) => have(a) / RM.SQUAD_DIST[a] - have(b) / RM.SQUAD_DIST[b])[0];
-        const y = RM.youth(W).filter((x) => x.poste === poste && x.age >= 18).sort((a, b) => RM.ovr(b) - RM.ovr(a))[0];
+        const y = RM.youth(W).filter((x) => x.poste === poste && x.age >= 18 && !x.prete).sort((a, b) => RM.ovr(b) - RM.ovr(a))[0];
         if (y) { RM.promote(W, y.id); signes.push(RM.nm(y) + ' (jeune du club)'); continue; }
         const l = Object.values(W.players).filter((p) => !p.club && !p.retraite && p.poste === poste && p.ailleurs === 'Libre').sort((a, b) => RM.ovr(b) - RM.ovr(a))[0];
         if (l) { RM.transfer(W, l, W.my.club, { fin: year + 2, salaire: RM.salaireJuste(RM.ovr(l)), prime: 0, debut: year + 1 }, 'Rotation'); signes.push(RM.nm(l)); }
@@ -9712,6 +9736,7 @@ function inboxDel() {
 function mailAct(id, i) {
   const m = W.inbox.find((x) => x.id === id), code = m.actions[i][1];
   if (code.startsWith('go:')) { const dest = code.slice(3); if (!m.actions.some((a) => !a[1].startsWith('go:'))) m.fait = true; return go(dest); }
+  if (code.startsWith('preter:') && typeof pretModal === 'function') { const pid = +code.split(':')[1]; if (W.players[pid] && !W.players[pid].prete) return pretModal(pid); }
   const r = RM.act(W, id, i);
   if (r && r.go === 'nego') return offerModal(r.pid);
   if (r && r.go) return go(r.go);
@@ -10338,19 +10363,38 @@ function offerModal(pid) {
   modal(`<h2>${mine ? 'Prolongation' : 'Offre'} · ${esc(RM.nm(p))}</h2><div class="mut small">${RM.POSTES[p.poste]} · ${p.age} ans · ${p.club ? esc(RM.club(W, p.club).nom) : 'libre'} · contrat actuel ${p.contrat ? 'jusqu\'en juin ' + p.contrat.fin + ', ' + fk(p.contrat.salaire) + '/an' : '–'}</div>
   <div class="grid g2" style="margin-top:12px"><div>
     ${!mine ? `<label class="f">Type d'accord</label>${segB(OF.type, [['immediat', 'Transfert immédiat'], ['precontrat', 'Pré-contrat (arrivée le 1er juillet)']], 'setOfType')}${OF.type === 'immediat' && !canImm ? '<div class="warnbox small">Hors période de mutation : transfert immédiat impossible.</div>' : ''}${OF.type === 'precontrat' && !canPre ? '<div class="warnbox small">Pré-contrat seulement avec un joueur sous contrat qui finit en juin.</div>' : ''}` : ''}
-    ${!mine && OF.type === 'immediat' && p.club && p.contrat.fin > W.season.year ? `<label class="f">Indemnité de transfert (k€) ${helpI('Ce que tu paies à son club. Son club demande environ ' + fk(RM.prixClub(W, p)) + '.')}</label><input class="inp" type="number" step="10" value="${OF.indem}" onchange="OF.indem=+this.value;offerModal(${pid})">` : ''}
-    <label class="f">Salaire annuel (k€) ${helpI('Son agent demande environ ' + fk(dem) + ' par an.')}</label><input class="inp" type="number" step="5" value="${OF.salaire}" onchange="OF.salaire=+this.value;offerModal(${pid})">
-    <label class="f">Durée</label><select onchange="OF.ans=+this.value">${[1, 2, 3, 4, 5].map((a) => `<option value="${a}" ${OF.ans === a ? 'selected' : ''}>${a} an${a > 1 ? 's' : ''}</option>`).join('')}</select>
-    <label class="f">Prime de match (k€)</label><input class="inp" type="number" step="5" value="${OF.prime}" onchange="OF.prime=+this.value">
-    <label class="f">Rôle promis ${helpI('Il attend : ' + RM.roleAttendu(W, p).toLowerCase() + '. Promettre plus aide à convaincre, mais il s\'en souviendra.')}</label><select onchange="OF.role=this.value">${Object.keys(RM.ROLE_RANG).map((r) => `<option ${OF.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-  <div><div class="card flat" style="padding:12px"><div class="list"><div><span>Demande de l'agent</span><b>${fk(dem)} / an</b></div><div><span>Rôle attendu</span><b>${RM.roleAttendu(W, p)}</b></div><div><span>Masse salariale après signature</span><b style="color:${ms > RM.capOf(W) ? 'var(--red)' : 'inherit'}">${fk(ms)}</b></div><div><span>Plafond</span><b>${fk(RM.capOf(W))}</b></div><div><span>Trésorerie</span><b>${fk(W.my.cash)}</b></div><div><span>Directeur sportif</span><b>${RM.staff(W, 'ds') ? esc(RM.staff(W, 'ds').nom) : 'vacant'}</b></div></div></div>
+    ${!mine && OF.type === 'immediat' && p.club && p.contrat.fin > W.season.year ? `<label class="f">Indemnité de transfert (k€) ${helpI('Ce que tu paies à son club. Son club demande environ ' + fk(RM.prixClub(W, p)) + '.')}</label><input class="inp" type="number" step="10" value="${OF.indem}" oninput="OF.indem=+this.value;ofMaj()" onchange="OF.indem=+this.value;offerModal(${pid})">` : ''}
+    <label class="f">Salaire annuel (k€) ${helpI('Son agent demande environ ' + fk(dem) + ' par an.')}</label><input class="inp" type="number" step="5" value="${OF.salaire}" oninput="OF.salaire=+this.value;ofMaj()" onchange="OF.salaire=+this.value;offerModal(${pid})">
+    <label class="f">Durée</label><select onchange="OF.ans=+this.value;ofMaj()">${[1, 2, 3, 4, 5].map((a) => `<option value="${a}" ${OF.ans === a ? 'selected' : ''}>${a} an${a > 1 ? 's' : ''}</option>`).join('')}</select>
+    <label class="f">Prime de match (k€)</label><input class="inp" type="number" step="5" value="${OF.prime}" oninput="OF.prime=+this.value;ofMaj()">
+    <label class="f">Rôle promis ${helpI('Il attend : ' + RM.roleAttendu(W, p).toLowerCase() + '. Promettre plus aide à convaincre, mais il s\'en souviendra.')}</label><select onchange="OF.role=this.value;ofMaj()">${Object.keys(RM.ROLE_RANG).map((r) => `<option ${OF.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+  <div><div id="ofJauge">${jaugeHTML()}</div><div class="card flat" style="padding:12px;margin-top:10px"><div class="list"><div><span>Demande de l'agent</span><b>${fk(dem)} / an</b></div><div><span>Rôle attendu</span><b>${RM.roleAttendu(W, p)}</b></div><div><span>Masse salariale après signature</span><b style="color:${ms > RM.capOf(W) ? 'var(--red)' : 'inherit'}">${fk(ms)}</b></div><div><span>Plafond</span><b>${fk(RM.capOf(W))}</b></div><div><span>Trésorerie</span><b>${fk(W.my.cash)}</b></div><div><span>Directeur sportif</span><b>${RM.staff(W, 'ds') ? esc(RM.staff(W, 'ds').nom) : 'vacant'}</b></div></div></div>
     <div class="mut tiny" style="margin-top:8px">Ce qui le décide : le salaire par rapport à sa demande, le rôle promis, la réputation et le classement de ton club, son attachement à son club actuel, son âge et la durée proposée. Un bon directeur sportif aide à conclure.</div>
     ${OF.msg ? `<div class="${OF.etat === 'ok' ? 'okbox' : 'warnbox'}" style="margin-top:10px">${esc(OF.msg)}</div>` : ''}</div></div>
   <div class="row" style="margin-top:14px;gap:8px"><button class="btn pri" onclick="sendOffer()">${mine ? 'Proposer la prolongation' : 'Envoyer l\'offre'}</button><button class="btn" onclick="OF=null;closeModal()">Fermer</button></div>`, true);
 }
 function setOfType(k) { OF.type = k; offerModal(OF.pid); }
+function ofOff() { return { salaire: OF.salaire, ans: OF.ans, prime: OF.prime, role: OF.role, indem: OF.type === 'immediat' ? OF.indem : 0, type: OF.type }; }
+function ofMaj() { const e = $('ofJauge'); if (e) e.innerHTML = jaugeHTML(); }
+function jaugeHTML() {
+  if (!OF) return '';
+  const p = W.players[OF.pid], J = RM.jaugeOffre(W, OF.pid, ofOff());
+  const col = { ok: 'var(--green)', hesite: 'var(--orange)', non: 'var(--red)', bloque: 'var(--red)' }[J.etat];
+  const txt = { ok: 'Il devrait accepter', hesite: 'Il hésite : il fera une contre-proposition', non: 'Il refuserait', bloque: 'Offre bloquée' }[J.etat];
+  const g = Math.max(0, J.lu - J.marge), d = Math.min(100, J.lu + J.marge);
+  const lig = (lab, v, aide) => `<div><span>${lab}${aide ? ' <span class="mut tiny">' + aide + '</span>' : ''}</span><b style="color:${v > 0 ? 'var(--green)' : v < 0 ? 'var(--red)' : 'inherit'}">${v > 0 ? '+' : ''}${v}</b></div>`;
+  const pct = Math.round(OF.salaire / J.dem * 100);
+  return `<div class="card flat" style="padding:12px"><div class="row" style="justify-content:space-between;align-items:baseline"><b>Intérêt de ${esc(RM.nm(p).split(' ').slice(-1)[0])}</b><span style="color:${col};font-weight:600">${txt}</span></div>
+    <div style="position:relative;height:14px;border-radius:7px;margin:12px 0 4px;background:linear-gradient(90deg,var(--red) 0 38%,var(--orange) 38% 60%,var(--green) 60% 100%);opacity:${J.etat === 'bloque' ? 0.35 : 1}">
+      <div style="position:absolute;top:-3px;bottom:-3px;left:${g}%;width:${d - g}%;border-radius:8px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.45)"></div>
+      <div style="position:absolute;top:-6px;left:calc(${J.lu}% - 2px);width:4px;height:26px;border-radius:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.6)"></div></div>
+    <div class="row tiny mut" style="justify-content:space-between"><span>Refus</span><span>Hésite</span><span>Accepte</span></div>
+    ${J.bloque.length ? `<div class="warnbox small" style="margin-top:8px">${J.bloque.map(esc).join('<br>')}</div>` : ''}
+    <div class="list small" style="margin-top:8px">${lig('Salaire', J.f.salaire, pct + ' % de sa demande')}${lig('Prime de match', J.f.prime)}${lig('Rôle promis', J.f.role, 'il attend : ' + RM.roleAttendu(W, p).toLowerCase())}${lig('Durée', J.f.duree, p.age >= 30 ? 'à son âge, il veut de la durée' : '')}${lig('Ton club, son attachement, son humeur', J.f.club)}${J.ds ? lig('Directeur sportif', J.ds) : ''}</div>
+    <div class="mut tiny" style="margin-top:6px">Lecture à ±${J.marge} près${RM.staff(W, 'ds') ? ', selon ton directeur sportif' : ' : sans directeur sportif, tu lis mal son agent'}.</div></div>`;
+}
 function sendOffer() {
-  const r = RM.offrir(W, OF.pid, { salaire: OF.salaire, ans: OF.ans, prime: OF.prime, role: OF.role, indem: OF.type === 'immediat' ? OF.indem : 0, type: OF.type });
+  const r = RM.offrir(W, OF.pid, ofOff());
   OF.msg = r.msg; OF.etat = r.etat;
   if (r.contre) { if (r.contre.salaire) OF.salaire = r.contre.salaire; if (r.contre.indem) OF.indem = r.contre.indem; if (r.contre.role) OF.role = r.contre.role; }
   if (r.etat === 'ok') { const id = OF.pid; OF = null; closeModal(); toast(esc(r.msg)); return render(); }
