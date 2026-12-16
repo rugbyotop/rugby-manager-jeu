@@ -3200,7 +3200,10 @@ window.PHOTOS = {};
     const b = W.my.board, ph = W.season.phase;
     let d = 0;
     if (ph === 'reguliere' || ph === 'finale') { const r = RM.rankOf(W, W.my.club); d += clamp((b.rangVise - r) * 0.7, -4, 3); }
-    if (W.my.cash < 0) d -= 3;
+    // déficit : la confiance fond d'autant plus que le trou est profond (aucune dépense n'est bloquée, c'est ici que ça se paie)
+    if (W.my.cash < 0) d -= 3 + Math.min(12, -W.my.cash / 700);
+    if (W.my.cash < -2000 && !W.my.alerts.deficit) { W.my.alerts.deficit = true; RM.mail(W, 'Président', 'Le président', 'Ce trou dans les caisses est inacceptable', `La trésorerie est à <b>${RM.fk(W.my.cash)}</b>. Je ne laisserai pas le club couler : remets les comptes à flot, ou je devrai prendre des mesures.`, []); }
+    if (W.my.cash >= 0) W.my.alerts.deficit = false;
     if (RM.masse(W) > RM.capOf(W)) d -= 2;
     d += (W.my.satisf - 60) / 40;
     b.confiance = clamp(Math.round(b.confiance + d), 0, 100);
@@ -3881,7 +3884,7 @@ window.PHOTOS = {};
         const proche = (off.indem || 0) >= prix * 0.8;
         return { etat: proche ? 'contre' : 'refus', msg: `${RM.club(W, p.club).nom} ${proche ? 'demande' : 'refuse et réclame'} au moins ${RM.fk(prix)} d'indemnité.`, contre: { indem: prix } };
       }
-      if ((off.indem || 0) > W.my.cash) return { etat: 'refus', msg: 'Trésorerie insuffisante pour payer l\'indemnité.' };
+      
     }
     const masse = RM.masse(W) - (mineAlready && p.contrat ? p.contrat.salaire : 0) + off.salaire;
     if (masse > RM.capOf(W) && off.type !== 'precontrat') return { etat: 'refus', msg: `Refusé par le contrôle de gestion : la masse salariale passerait à ${RM.fk(masse)}, au-dessus du plafond (${RM.fk(RM.capOf(W))}).` };
@@ -3901,7 +3904,7 @@ window.PHOTOS = {};
       if (off.type === 'precontrat' && p.contrat && p.contrat.fin > W.season.year + 1 && p.club) bloque.push('Pré-contrat impossible : son contrat ne finit pas cette saison.');
       const prix = off.type === 'precontrat' ? 0 : RM.prixClub(W, p);
       if (prix > 0 && (off.indem || 0) < prix) bloque.push(`Son club veut au moins ${RM.fk(prix)} d'indemnité.`);
-      if ((off.indem || 0) > W.my.cash) bloque.push('Trésorerie insuffisante pour l\'indemnité.');
+      
     }
     const masse = RM.masse(W) - (mine && p.contrat ? p.contrat.salaire : 0) + off.salaire;
     if (masse > RM.capOf(W) && off.type !== 'precontrat') bloque.push(`Masse salariale au-dessus du plafond (${RM.fk(masse)}).`);
@@ -4055,8 +4058,7 @@ window.PHOTOS = {};
     const f = W.my.infra[k]; if (f.chantier) return 'Un chantier est déjà en cours.';
     if (f.lvl >= 5) return 'Niveau maximal atteint.';
     const cout = RM.infraCout(k, f.lvl + 1);
-    if (W.my.cash < cout * 0.5) return `Trésorerie insuffisante (il faut au moins ${RM.fk(cout * 0.5)} pour lancer le chantier).`;
-    if (cout > 1500 && W.my.board.confiance < 45) return 'Le président refuse : sa confiance est trop basse pour un tel investissement.';
+    
     W.my.cash -= cout; W.my.mc.travaux += cout;
     f.chantier = { cible: f.lvl + 1, jours: RM.infraJours(f.lvl + 1), total: RM.infraJours(f.lvl + 1), cout };
     return `Chantier lancé : ${RM.INFRA.find((x) => x[0] === k)[1]}, niveau ${f.lvl + 1}. Coût ${RM.fk(cout)}, livraison dans ${f.chantier.jours} jours.`;
@@ -4086,8 +4088,7 @@ window.PHOTOS = {};
     if (k === 'toit' && t.toit) return 'Cette tribune est déjà couverte.';
     if (k === 'sieges' && t.confort >= 5) return 'Confort déjà maximal.';
     const d = P[3](W, t);
-    if (W.my.cash < d.cout * 0.4) return `Trésorerie insuffisante (au moins ${RM.fk(d.cout * 0.4)} nécessaires).`;
-    if (d.cout > 2000 && W.my.board.confiance < 50) return 'Le président refuse un investissement aussi lourd tant que sa confiance est sous 50.';
+    
     W.my.cash -= d.cout; W.my.mc.travaux += d.cout;
     W.my.stade.travaux.push({ k, tribune: tk || null, jours: d.jours, total: d.jours, cout: d.cout, nom: P[1] + (t ? ' : ' + t.nom : '') });
     if (k === 'etage' && t) t.chantierPlaces = Math.round(t.places * 0.15); // places condamnées pendant les travaux
@@ -5259,7 +5260,7 @@ window.PHOTOS = {};
   RM.presenterTenue = (W, dom, ext) => {
     const M = RM.marqueInit(W);
     if (M.lancement === W.season.year) return 'Une nouvelle tenue a déjà été présentée cette saison.';
-    if (W.my.cash < RM.coutNouvelleTenue) return 'Trésorerie insuffisante.';
+    
     RM.depense(W, RM.coutNouvelleTenue);
     M.dom = Object.assign({}, dom); M.ext = Object.assign({}, ext); M.lancement = W.season.year;
     const a0 = RM.attraitKit(W, M.dom);
@@ -5275,7 +5276,7 @@ window.PHOTOS = {};
     const M = RM.marqueInit(W), P = RM.PRODUITS.find((x) => x[0] === key);
     if (!P) return 'Produit inconnu.';
     if (M.produits[key].actif) return 'Déjà en vente.';
-    if (W.my.cash < P[3]) return 'Trésorerie insuffisante.';
+    
     RM.depense(W, P[3]); M.produits[key].actif = true;
     if (key === 'ballon') for (const p of RM.squad(W, W.my.club).sort((a, b) => b.rep - a.rep).slice(0, 5)) p.fatigue = clamp(p.fatigue + 2, 0, 100);
     return `${P[1]} : gamme lancée (${RM.fk(P[3])}).`;
@@ -5286,7 +5287,7 @@ window.PHOTOS = {};
   RM.lancerCollector = (W) => {
     const M = RM.marqueInit(W);
     if (M.collector && M.collector.saison === W.season.year) return 'Un maillot collector est déjà sorti cette saison.';
-    if (W.my.cash < RM.coutCollector) return 'Trésorerie insuffisante.';
+    
     RM.depense(W, RM.coutCollector); M.collector = { saison: W.season.year, fin: RM.addDays(W.date, 90) };
     RM.news(W, 'Presse locale', `Un maillot collector pour ${RM.myClub(W).nom}`, 'Une édition limitée, numérotée, en vente pendant trois mois.', 'club');
     return `Maillot collector lancé (${RM.fk(RM.coutCollector)}) : trois mois de ventes renforcées.`;
@@ -5379,7 +5380,7 @@ window.PHOTOS = {};
     const C = RM.comInit(W), I = RM.INFLUENCEURS.find((x) => x[0] === ik), F = RM.FORMATS.find((x) => x[0] === fk), e = RM.impactCollab(W, ik, fk);
     if (!e) return 'Collaboration impossible.';
     if (C.collabs.some((c) => RM.addDays(c.date, 7) > W.date)) return 'Une vidéo par semaine au plus : le groupe a besoin de calme.';
-    if (W.my.cash < e.cout) return 'Trésorerie insuffisante.';
+    
     RM.depense(W, e.cout);
     const sq = RM.squad(W, W.my.club).filter((p) => !p.jeune && RM.dispo(p));
     const joueurs = (pids && pids.length ? pids.map((id) => W.players[id]).filter(Boolean) : sq.sort((a, b) => b.rep - a.rep).slice(0, e.joueurs)).slice(0, e.joueurs);
@@ -5408,12 +5409,12 @@ window.PHOTOS = {};
     const C = RM.comInit(W), M = RM.MEDIAS_CLUB.find((x) => x[0] === k); if (!M) return '';
     if (k === 'docu') {
       if (C.docu && C.docu.saison === W.season.year) return 'Une série documentaire est déjà tournée cette saison.';
-      if (W.my.cash < M[2]) return 'Trésorerie insuffisante.';
+      
       RM.depense(W, M[2]); C.docu = { saison: W.season.year, fin: RM.addDays(W.date, 56) };
       RM.news(W, 'Presse nationale', `Une série documentaire sur ${RM.myClub(W).nom}`, 'Les caméras suivront le vestiaire pendant deux mois.', 'club');
       return `Tournage lancé pour 8 semaines (${RM.fk(M[2])}). Énorme visibilité, mais un peu de pression sur le groupe.`;
     }
-    if (on && !C.medias[k]) { if (W.my.cash < M[2]) return 'Trésorerie insuffisante.'; if (M[2]) RM.depense(W, M[2]); }
+    if (on && !C.medias[k]) {  if (M[2]) RM.depense(W, M[2]); }
     C.medias[k] = !!on;
     return on ? `${M[1]} : c'est parti.` : `${M[1]} : arrêté.`;
   };
@@ -5876,8 +5877,11 @@ window.PHOTOS = {};
   // choisit la réponse la plus prudente : apaiser, garder, expliquer ; jamais vendre, mettre sur la liste ou sanctionner
   const PRUDENCE = { expliquer: 5, confiance: 5, garder: 5, mediation: 4, accorder: 4, mental: 4, repos: 3, preter: 3, promesse: 2, promouvoir: 2, refuserPerso: 2, ignorer: 2, refuser: 1, liste: 0, vendre: 0, partir: 0, sanction: 0, nego: 0, deleguer: 0 };
   RM.decisionOuverte = (m) => !m.fait && m.actions && m.actions.some((a) => !a[1].startsWith('go:'));
+  // décisions qui ne regardent que toi (ta carrière, ta famille) : jamais prises par le staff
+  RM.decisionPerso = (m) => !!m && (m.k === 'carriere' || !!m.offreCoach || ['Carrière', 'Vie privée'].includes(m.cat)
+    || (m.actions || []).some((a) => /^(coach_|kid:|selec|intl_|contratCoach|prolongCoach|fonde)/.test(String(a[1]))));
   RM.reponseAuto = (W, m) => {
-    if (!RM.decisionOuverte(m)) return null;
+    if (!RM.decisionOuverte(m) || RM.decisionPerso(m)) return null;
     let bi = -1, bv = -1;
     m.actions.forEach(([, code], i) => {
       if (code.startsWith('go:')) return;
@@ -5901,7 +5905,7 @@ window.PHOTOS = {};
     if (s.formation) return `${s.nom} est déjà en formation.`;
     if (s.niv >= 20) return `${s.nom} est déjà au sommet (20/20).`;
     const cout = RM.coutFormationStaff(s);
-    if (W.my.cash < cout) return 'Trésorerie insuffisante.';
+    
     RM.depense(W, cout);
     s.formation = { fin: RM.addDays(W.date, 42), cout };
     return `${s.nom} part en formation pour 6 semaines (${RM.fk(cout)}). Il reviendra avec un niveau de plus.`;
@@ -5944,7 +5948,7 @@ window.PHOTOS = {};
   RM.coutSortie = 25;
   RM.sortieEquipe = (W) => {
     if (W.my.derniereSortie && RM.addDays(W.my.derniereSortie, 30) > W.date) return 'Une sortie d\'équipe a déjà eu lieu ce mois-ci.';
-    if (W.my.cash < RM.coutSortie) return 'Trésorerie insuffisante.';
+    
     RM.depense(W, RM.coutSortie); W.my.derniereSortie = W.date;
     W.my.cohesion = clamp(W.my.cohesion + 5, 0, 100);
     for (const p of RM.squad(W, W.my.club)) p.moral = clamp(p.moral + 3, 0, 100);
@@ -6706,7 +6710,7 @@ window.PHOTOS = {};
     if (pays === 'France') return 'Ton centre de formation couvre déjà la France.';
     if (!RM.PAYS[pays]) return 'Pays inconnu.';
     if (RM.academies(W).some((a) => a.pays === pays)) return 'Tu as déjà une académie dans ce pays.';
-    const c = RM.coutAcademie(pays); if (W.my.cash < c) return 'Trésorerie insuffisante.';
+    const c = RM.coutAcademie(pays); 
     RM.depense(W, c); RM.academies(W).push({ pays, niv: 1, depuis: W.date });
     RM.news(W, 'Club', `${RM.myClub(W).nom} ouvre une académie en ${pays}`, 'Partenariat avec des écoles et des clubs locaux pour repérer les meilleurs jeunes.', 'club');
     return `Académie ouverte en ${pays} (${RM.fk(c)}). Ses premiers jeunes arriveront au centre le 1er juillet.`;
@@ -6714,7 +6718,7 @@ window.PHOTOS = {};
   RM.ameliorerAcademie = (W, pays) => {
     const a = RM.academies(W).find((x) => x.pays === pays); if (!a) return 'Académie introuvable.';
     if (a.niv >= RM.ACAD_MAX) return 'Niveau maximum atteint.';
-    const c = RM.coutNiveauAcademie(a.niv); if (W.my.cash < c) return 'Trésorerie insuffisante.';
+    const c = RM.coutNiveauAcademie(a.niv); 
     RM.depense(W, c); a.niv++;
     return `Académie de ${pays} : niveau ${a.niv} (${RM.fk(c)}). Plus de jeunes, et de meilleure qualité.`;
   };
@@ -6869,7 +6873,7 @@ window.PHOTOS = {};
     const V = VE(W), last = V.fait[key];
     if (last && RM.daysBetween(last, W.date) < a[3]) return `Déjà fait le ${RM.fdate(last)} : possible à nouveau dans ${a[3] - RM.daysBetween(last, W.date)} jours.`;
     if (V.semaine && RM.daysBetween(V.semaine, W.date) < 4 && key !== 'video') return 'Une activité a déjà eu lieu ces derniers jours : laisse souffler le groupe.';
-    if (a[2] && W.my.cash < a[2]) return 'Trésorerie insuffisante.';
+    
     if (a[5].sansMatch) { const fx = RM.nextMyFixture && RM.nextMyFixture(W); if (fx && RM.daysBetween(W.date, fx.date) < a[5].sansMatch) return `Un match a lieu dans moins de ${a[5].sansMatch} jours.`; }
     return null;
   };
@@ -7794,7 +7798,7 @@ window.PHOTOS = {};
     if (k === 'assis' && !t.debout) return 'Cette tribune a déjà des sièges.';
     if (k === 'toitTotal' && (S.ferme || !RM.stadeFermable(W))) return S.ferme ? 'Le stade est déjà fermé.' : 'Pour fermer le stade, il faut d\'abord couvrir les quatre tribunes et construire les quatre angles.';
     const d = RM.devis(W, k, tk);
-    if (W.my.cash < d.cout * 0.4) return `Trésorerie insuffisante (au moins ${RM.fk(d.cout * 0.4)} nécessaires).`;
+    
     if (d.cout > 2000 && W.my.board.confiance < 50 && W.my.proprio !== W.my.club) return 'Le président refuse un investissement aussi lourd tant que sa confiance est sous 50.';
     W.my.cash -= d.cout; W.my.mc.travaux += d.cout;
     const nomBloc = t ? t.nom : c ? RM.COINS[tk][0] : '';
@@ -9044,7 +9048,7 @@ window.PHOTOS = {};
   RM.DELEGATIONS.push(['quotidien', 'ds', 'Petites décisions du quotidien',
     'Anniversaires, interviews, demandes des partenaires, sorties, petits incidents : ton directeur sportif répond à ta place (la réponse la plus prudente) et le jeu ne s\'arrête plus pour ça. Transferts, contrats, président, carrière, sélection, centre de formation et vie privée t\'attendent toujours.']);
   const PETITES = new Set(['Presse', 'Partenaires', 'Club', 'Commercial', 'Joueurs', 'Entraînement', 'Discipline', 'Staff', 'Vestiaire']);
-  RM.petiteDecision = (m) => RM.decisionOuverte(m) && PETITES.has(m.cat) && m.k !== 'tps' && m.k !== 'carriere';
+  RM.petiteDecision = (m) => RM.decisionOuverte(m) && PETITES.has(m.cat) && m.k !== 'tps' && m.k !== 'carriere' && !RM.decisionPerso(m);
   const traiter = (W) => {
     if (!W.my || !RM.delegue(W, 'quotidien')) return;
     const qui = RM.staffNom(W, 'ds');
@@ -9222,6 +9226,60 @@ window.PHOTOS = {};
     const F = W.season.fonde;
     if (F && F.div === d && F.saison === W.season.year && F.J.length && F.J[F.J.length - 1].m.every((x) => x.sh != null)) return RM.tableFonde(W).map((t) => ({ id: t.id, pts: t.pts, G: t.G, P: t.P, N: t.N }));
     return cb0(W, d);
+  };
+})(globalThis.RM);
+
+// ---------- Quitter son propre club pour en entraîner un autre : on en reste propriétaire ----------
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  // mon club redevient « club où j'investis » : un entraîneur est nommé, sa trésorerie reste la sienne
+  RM.passerEnInvest = (W, c, tresor) => {
+    if (!c) return;
+    const K = RM.coachsInvest(W).sort((a, b) => b.niv - a.niv), coach = K[0];
+    const masse = RM.masse(W, c.id) || Math.round(RM.capDiv(c.div) * 0.7);
+    c.investi = { coach, tresor: Math.round(tresor || 0), budget: Math.round(clamp(masse, RM.capDiv(c.div) * 0.5, RM.capDiv(c.div) * 1.6)), hist: c.investi && c.investi.hist || [], depuis: W.season.year };
+    c.coach = coach.nom; c.proprio = true;
+    W.my.clubPerso = c.id;
+  };
+  const cc0 = RM.changerClub;
+  RM.changerClub = (W, clubId, t) => {
+    const M = W.my, monClub = M.proprio && M.proprio !== clubId ? RM.club(W, M.proprio) : null, cash = M.cash;
+    const r = cc0(W, clubId, t);
+    if (monClub) {
+      RM.passerEnInvest(W, monClub, cash);
+      RM.mail(W, 'Carrière', monClub.investi.coach.nom, `${monClub.nom} reste ton club`, `Tu pars entraîner ${RM.club(W, clubId).nom}, mais ${monClub.nom} t'appartient toujours. J'en prends le banc (niveau ${monClub.investi.coach.niv}/20) et la trésorerie (${RM.fk(monClub.investi.tresor)}) reste au club. Tu le suis dans « Mon club fondé ».`, [['Mon club fondé', 'go:clubfonde']], { k: 'carriere' });
+    }
+    return r;
+  };
+  // reprendre mon club alors qu'une signature ailleurs est prévue : ma décision l'emporte, la signature est rompue
+  const rc0 = RM.reprendreClub;
+  RM.reprendreClub = (W) => {
+    const dep = W.my.depart;
+    if (dep && W.my.clubPerso) {
+      const o = (W.my.manager.offresCoach || []).find((x) => x.id === dep.offre); if (o) o.etat = 'rompue';
+      W.my.depart = null;
+      const r = rc0(W);
+      return `Tu reviens sur ta signature à ${RM.club(W, dep.club).nom}. ` + r;
+    }
+    return rc0(W);
+  };
+  // parties touchées par l'ancien bug : mon club fondé, orphelin après un changement de club
+  const mig0 = RM.migrate;
+  RM.migrate = (W) => {
+    const r = mig0(W);
+    try {
+      const M = W.my, f = M && M.manager && M.manager.fonde;
+      if (M && !M.clubPerso && M.proprio !== M.club && f && f.length) {
+        const c = W.clubs.find((x) => x.id === f[f.length - 1].club);
+        if (c && c.id !== M.club && c.div <= 7) {
+          if (c.div === 7) c.div = 6;
+          RM.passerEnInvest(W, c, c.investi ? c.investi.tresor : 300);
+          M.proprio = null;
+        }
+      }
+    } catch (e) { /* ne bloque jamais le chargement */ }
+    return r;
   };
 })(globalThis.RM);
 
@@ -10887,7 +10945,6 @@ function setMapZoom(k) { mapZoom = k; render(); }
 function mondeMission(type) {
   const s = W.my.scouts.filter((x) => !x.mission).sort((a, b) => b.niv - a.niv)[0];
   if (!s) return toast('Aucun recruteur disponible.', 'ko');
-  if (type === 'detection' && W.my.cash < RM.PAYS[mapSel][3]) return toast('Trésorerie insuffisante pour la tournée.', 'ko');
   toast(esc(RM.startMission(W, s.id, type, mapSel))); render();
 }
 
