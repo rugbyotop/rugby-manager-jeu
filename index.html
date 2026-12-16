@@ -583,6 +583,17 @@ body.aopen #apanel { display: flex; }
 .tutocard{margin-bottom:14px;border:1px solid rgba(48,213,200,.35)}
 @media (max-width:760px){#tuto{right:10px;left:10px;width:auto;bottom:calc(70px + env(safe-area-inset-bottom,0px))}}
 
+/* célébration d'un titre */
+.celeb{position:relative;text-align:center;overflow:hidden;padding-top:6px}
+.celkicker{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffd54a;background:rgba(255,213,74,.12);border-radius:10px;padding:3px 10px}
+.celtitre{margin:8px 0 2px;font-size:26px;background:linear-gradient(90deg,#ffe58a,#ffd54a,#f5b70a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.celcv{display:block;width:100%;height:280px;margin-top:8px;border-radius:14px;background:radial-gradient(circle at 50% 40%,rgba(255,213,74,.16),rgba(0,0,0,0) 65%);touch-action:none}
+.celautres{margin-top:8px;font-size:13px}
+.celautre{padding:3px 0}
+.confetti{position:absolute;inset:0;pointer-events:none}
+.confetti i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;opacity:.9;animation:confet 2.6s ease-in 2 forwards}
+@keyframes confet{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(560px) rotate(540deg);opacity:0}}
+
 </style>
 <style>
 /* ============================================================
@@ -4642,6 +4653,7 @@ window.PHOTOS = {};
     const p = W.players[k.yid];
     if (!p || p.retraite) { k.etape = 'ailleurs'; k.yid = null; return; }
     k.age = p.age;
+    if (p.club !== W.my.club && W.my.clubPerso && p.club === W.my.clubPerso) { k.etape = 'fonde'; return; } // il joue dans le club que j'ai fondé
     if (p.club !== W.my.club) { if (k.etape !== 'ailleurs') jr(W, `${k.prenom} quitte le club et continue sa carrière ailleurs.`); k.etape = 'ailleurs'; return; }
     k.etape = p.jeune ? (p.jeune === 'Espoirs' ? 'espoirs' : 'centre') : 'pro';
   }
@@ -9015,6 +9027,48 @@ window.PHOTOS = {};
 
 </script>
 <script>
+// Mes enfants et mon club fondé : quand un enfant a l'âge d'entrer en formation, il peut rejoindre
+// le centre du club que j'entraîne OU directement l'équipe du club que j'ai fondé.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  RM.ETAPES.push(['fonde', 'Dans ton club fondé']);
+  RM.clubFonde = (W) => { const id = W.my && W.my.clubPerso; const c = id && RM.club(W, id); return c && c.id !== W.my.club ? c : null; };
+  // la proposition du responsable de la formation gagne un troisième choix
+  const mail0 = RM.mail;
+  RM.mail = (W, cat, de, titre, corps, actions, extra) => {
+    const c = W && W.my && RM.clubFonde(W);
+    if (c && cat === 'Formation' && actions && actions.some((a) => /^kid:\d+,centre$/.test(a[1]))) {
+      const id = actions.find((a) => /,centre$/.test(a[1]))[1].split(':')[1].split(',')[0];
+      actions = actions.slice(); actions.splice(1, 0, [`Rejoindre ${c.nom} (ton club)`, `kid:${id},fonde`]);
+      corps += ` Il peut aussi rejoindre directement <b>${c.nom}</b>, le club que tu as fondé : il y jouera tout de suite avec les seniors.`;
+    }
+    return mail0(W, cat, de, titre, corps, actions, extra);
+  };
+  const act0 = RM.kidAct;
+  RM.kidAct = (W, kid, a) => {
+    if (a !== 'fonde') return act0(W, kid, a);
+    const V = W.my.vie, k = V.enfants.find((x) => x.id === kid); if (!k) return 'Enfant introuvable.';
+    const c = RM.clubFonde(W); if (!c) return 'Tu n\'as pas de club fondé (ou tu l\'entraînes déjà : choisis le centre de formation).';
+    if (k.yid) return `${k.prenom} a déjà un club.`;
+    if (k.age < 15) return `${k.prenom} est trop jeune (15 ans minimum).`;
+    const y = RM.makeYouth(W, c.id, k.age, (k.talent - 60) / 8, k.poste);
+    Object.assign(y, { prenom: k.prenom, nom: W.my.manager.nom, nat: 'France', jiff: true, kid: true, kidId: k.id, poste: k.poste, club: c.id });
+    y.pa = clamp(Math.round(56 + k.talent * 0.38), RM.ovr(y) + 6, 96);
+    if ((k.postes2 || []).length) { y.postes2 = k.postes2.slice(); if (!(y.traits || []).includes('polyvalent')) y.traits = (y.traits || []).concat('polyvalent'); }
+    delete y.jeune; // il joue avec les seniors du club fondé
+    y.statut = y.statut || 'Espoir';
+    y.contrat = { fin: W.season.year + 4, salaire: 8 };
+    W.players[y.id] = y; W.my.know[y.id] = 100;
+    k.yid = y.id; k.etape = 'fonde'; k.sport = `Équipe de ${c.nom}`; k.lien = clamp(k.lien + 4, 0, 100);
+    if (k.affect != null) k.affect = clamp(k.affect + 3, 0, 100);
+    RM.news(W, 'Presse locale', `Le fils du fondateur signe à ${c.nom}`, `${k.prenom} ${W.my.manager.nom}, ${k.age} ans, rejoint ${c.nom}, le club fondé par son père.`, 'presse');
+    return `${k.prenom} ${W.my.manager.nom} rejoint ${c.nom} (${RM.POSTES[y.poste].toLowerCase()}). Il jouera avec les seniors dès cette saison.`;
+  };
+})(globalThis.RM);
+
+</script>
+<script>
 'use strict';
 // =====================================================================
 //  Boîte à outils de l'interface : icônes, étoiles, portraits, graphiques,
@@ -10512,9 +10566,10 @@ S.vie = () => {
     if (k.age >= 3 && !p) acts.push(`<button class="btn sm" onclick="kidLook(${k.id})">Apparence</button>`);
     if (k.etape === 'autre' && k.age >= 6) acts.push(btn('rugby', 'L\'inscrire au rugby'));
     if (!p && k.age >= 15 && k.etape !== 'autre') acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'centre')">Centre de formation</button>`);
+    if (!p && k.age >= 15 && k.etape !== 'autre' && RM.clubFonde(W)) acts.push(`<button class="btn sm" onclick="kidAct(${k.id},'fonde')">Rejoindre ${esc(RM.clubFonde(W).nom)}</button>`);
     if (p && p.jeune && p.age >= 18) acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'pro')">Contrat pro</button>`);
     if (p) acts.push(`<button class="btn sm" onclick="fiche(${p.id})">Sa fiche joueur</button>`);
-    const path = ['autre', 'ecole', 'pole', 'centre', 'espoirs', 'pro'], idx = path.indexOf(k.etape);
+    const path = ['autre', 'ecole', 'pole', 'centre', 'espoirs', 'pro'], idx = path.indexOf(k.etape === 'fonde' ? 'pro' : k.etape);
     return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : k.age < 4 ? '<span class="kidav">👶</span>' : avatar(RM.kidFigure(W, k), 54, { noPhoto: true })}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') + ((k.postes2 || []).length ? ' (aussi ' + esc(k.postes2.map((q) => (RM.POSTES[q] || q).toLowerCase()).join(', ')) + ')' : '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
       <div style="text-align:right">${k.age >= 6 ? `${stars(st.cur, st.hi, 13)}<div class="mut tiny">${st.sur ? 'Potentiel ' + st.lo + ' à ' + st.hi + ' ★' : 'Potentiel encore flou'}</div>` : '<div class="mut tiny">Trop jeune pour juger</div>'}</div></div>
       ${k.age >= 6 ? `<div class="kidpath">${path.map((e, i) => `<span class="${i < idx ? 'past' : i === idx ? 'now' : ''}">${esc(etape[e])}</span>`).join('')}</div>` : ''}${k.etape === 'ailleurs' ? '<div class="mut small" style="margin-top:6px">Il a quitté le club et poursuit sa carrière ailleurs.</div>' : ''}
@@ -10854,7 +10909,8 @@ function carFrance() {
   }
   return head + `<div style="height:12px"></div>${tabs(frTab, [['liste', 'Ma liste'], ['xv', 'Mon XV'], ['resultats', 'Résultats']], 'setFrTab')}` + body;
 }
-function setFrTab(k) { frTab = k; render(); }
+// dans l'espace sélection, chaque onglet est un écran à part : on y va vraiment (sinon l'écran remettait l'ancien onglet)
+function setFrTab(k) { frTab = k; const scr = { liste: 'sel_liste', xv: 'sel_xv', resultats: 'sel_resultats' }[k]; if (UI.screen.startsWith('sel') && scr) return go(scr); render(); }
 function frPlan(k) { W.my.france.plan = k; render(); }
 function frTog(id) { const g = W.my.france.groupe = W.my.france.groupe || []; const i = g.indexOf(id); if (i >= 0) g.splice(i, 1); else if (g.length < 36) g.push(id); else toast('Liste pleine (36 joueurs).', 'ko'); render(); }
 function frVider() { W.my.france.groupe = []; W.my.france.xv = []; render(); }
@@ -11259,6 +11315,7 @@ function armVP(w, h) {
 }
 // disposition : rangées de 6 par étagère, autant d'étagères que nécessaire (3 au minimum)
 function armDisposer(items) {
+  if (ARM.solo) { ARM.larg = 0.7; ARM.haut = 0.62; ARM.places = items.map((it) => Object.assign({ x: 0, y: 0.02, z: 0, sel: true }, it)); return; }
   const parEt = 6, nEt = Math.max(3, Math.ceil(items.length / parEt)), pasY = 0.72, larg = 2.3;
   ARM.larg = larg; ARM.haut = nEt * pasY + 0.15;
   ARM.places = items.map((it, i) => { const e = nEt - 1 - Math.floor(i / parEt), k = i % parEt, nLig = Math.min(parEt, items.length - Math.floor(i / parEt) * parEt); return Object.assign({ x: (k - (nLig - 1) / 2) * (larg / parEt), y: e * pasY + 0.08, z: 0.05 }, it); });
@@ -11271,16 +11328,17 @@ function armFrame() {
   const gl = ARM.gl, cv = ARM.cv; if (!gl || !cv || !document.body.contains(cv)) { ARM.raf = 0; return; }
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0.05, 0.045, 0.05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.viewport(0, 0, cv.width, cv.height); if (ARM.solo) gl.clearColor(0, 0, 0, 0); else gl.clearColor(0.05, 0.045, 0.05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   if (!ARM.drag) ARM.ang += Math.sin(performance.now() / 4000) * 0.0008;
   const { VP, eye } = armVP(w, h); gl.uniformMatrix4fv(ARM.loc.VP, false, VP); gl.uniform3fv(ARM.loc.eye, eye); ARM.vp = VP;
-  armDraw(ARM.meshes.fond, armT(0, 0, 0), ARM_MAT.fond); armDraw(ARM.meshes.bois, armT(0, 0, 0), ARM_MAT.bois);
+  if (!ARM.solo) { armDraw(ARM.meshes.fond, armT(0, 0, 0), ARM_MAT.fond); armDraw(ARM.meshes.bois, armT(0, 0, 0), ARM_MAT.bois); }
   const t = performance.now() / 1000;
   for (const it of ARM.places) { const [a, b, c] = armMesh(it.forme), ry = it.sel ? t * 1.2 : 0.35; armDraw(a, armT(it.x, it.y, it.z, 1, ry), ARM_MAT[it.mat]); armDraw(b, armT(it.x, it.y, it.z, 1, ry), ARM_MAT.socle); if (c) armDraw(c, armT(it.x, it.y, it.z, 1, ry), ARM_MAT.boisC); }
   ARM.raf = requestAnimationFrame(armFrame);
 }
-function armMonter(items) {
-  const cv = document.getElementById('armcv'); if (!cv) return;
+function armMonter(items, id, solo) {
+  const cv = document.getElementById(id || 'armcv'); if (!cv) return;
+  ARM.solo = !!solo; ARM.z = solo ? 0.42 : 1; ARM.tilt = solo ? 0.12 : 0.08;
   if (ARM.cv !== cv) { ARM.cv = cv; if (!armInit(cv)) { cv.outerHTML = '<div class="mut small">La 3D n\'est pas disponible sur cet appareil.</div>'; return; } }
   ARM.items = items; armDisposer(items);
   cv.onpointerdown = (e) => { ARM.drag = { x: e.clientX, y: e.clientY, a: ARM.ang, t: ARM.tilt, m: 0 }; cv.setPointerCapture(e.pointerId); };
@@ -14322,6 +14380,37 @@ newGame = async function () { await tutoNewGame0(); setTimeout(tutoAccueil, 50);
 // Sauvegardes : relancer la visite
 const tutoSauvegardes0 = S.sauvegardes;
 S.sauvegardes = (a) => `<div class="card tutocard"><div class="row" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><h3 style="margin:0 0 4px">Visite guidée</h3><div class="small mut">Un tour rapide de tous les écrans, à refaire quand tu veux.</div></div><button class="btn pri" onclick="tutoStart()">${ic('play', 14)} Lancer la visite</button></div></div>` + tutoSauvegardes0(a);
+
+</script>
+<script>
+// Célébration d'un titre : dès qu'un trophée entre dans le palmarès de l'entraîneur,
+// une fenêtre le montre en 3D (il tourne sur lui-même), avec la saison et le club.
+function celebrerTitres() {
+  if (!W || !W.my || !W.my.manager) return;
+  const pal = W.my.manager.palmares || [];
+  if (W.my.palVu == null) { W.my.palVu = pal.length; return; } // ancienne partie : on ne fête pas les vieux titres
+  if (pal.length <= W.my.palVu) return;
+  if (UI.busy || UI.screen === 'match' || $('mbg').classList.contains('on')) return; // on attend un moment calme
+  const neufs = pal.slice(W.my.palVu);
+  W.my.palVu = pal.length;
+  // le plus prestigieux en grand, les autres en liste
+  const poids = (x) => (RM.TITRES[x.k] && RM.TITRES[x.k].p) || 1;
+  const L = neufs.slice().sort((a, b) => poids(b) - poids(a)), x = L[0];
+  const [forme, mat] = armType(x.k);
+  const autres = L.slice(1).map((y) => `<div class="celautre">${ic('trophy', 13)} ${esc(y.t || y.k)} <span class="mut">· ${esc(y.s)}</span></div>`).join('');
+  const conf = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 9) * 0.18}s;background:${['#ffd54a', '#30d5c8', '#ff6b6b', '#ffffff', '#7aa2ff'][i % 5]}"></i>`).join('');
+  modal(`<div class="celeb"><div class="confetti">${conf}</div>
+    <div class="celkicker">${neufs.length > 1 ? neufs.length + ' titres' : 'Nouveau titre'}</div>
+    <h2 class="celtitre">${esc(x.t || x.k)}</h2>
+    <div class="mut">Saison ${esc(x.s)}${x.club ? ' · ' + esc((W.clubs.find((c) => c.court === x.club) || { nom: x.club }).nom) : ''}</div>
+    <canvas id="celcv" class="celcv"></canvas>
+    ${autres ? `<div class="celautres">${autres}</div>` : ''}
+    <div class="row" style="gap:8px;justify-content:center;margin-top:12px"><button class="btn" onclick="closeModal();go('palmares')">${ic('trophy', 14)} Voir la vitrine</button><button class="btn pri" onclick="closeModal()">Continuer</button></div></div>`);
+  setTimeout(() => armMonter([{ nom: x.t || x.k, annee: x.s, forme, mat }], 'celcv', true), 30);
+  if (typeof autosave === 'function') autosave();
+}
+const celebRender0 = render;
+render = function () { celebRender0(); setTimeout(celebrerTitres, 120); };
 
 </script>
 </body>
