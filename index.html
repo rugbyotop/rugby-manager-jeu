@@ -3988,7 +3988,8 @@ window.PHOTOS = {};
     const c = clubId ? RM.club(W, clubId) : W.clubs.filter((x) => x.div === 2).map((x) => [x, Math.abs(x.force - 2 - o) + RM.R() * 4]).sort((a, b) => a[1] - b[1])[0][0];
     p.prete = { club: c.id, fin: W.season.year + 1, debut: W.date, ovr0: o };
     p.pretSt = { club: c.id, mj: 0, tit: 0, min: 0, essais: 0, pts: 0, notes: [] };
-    return `${RM.nm(p)} est prêté à ${c.nom} jusqu'à la fin de la saison. Il y aura du temps de jeu.`;
+    const ch = clamp(0.55 + (o - c.force + 3) / 18, 0.15, 0.95);
+    return `${RM.nm(p)} est prêté à ${c.nom}${c.id === W.my.clubPerso ? ' (ton club fondé)' : ''} jusqu'à la fin de la saison. ${ch >= 0.7 ? 'Il devrait jouer presque chaque week-end.' : ch >= 0.45 ? 'Il devrait jouer un match sur deux environ.' : 'Il devra gagner sa place : le temps de jeu n\'est pas garanti.'}`;
   };
 
   // ---------- Marché des autres clubs ----------
@@ -4284,7 +4285,7 @@ window.PHOTOS = {};
       const ess = RM.R() < essaiChance(p.poste) * min / 80 ? 1 : 0;
       ps.mj++; if (tit) ps.tit++; ps.min += min; ps.essais += ess; ps.pts += ess * 5; ps.notes.push(note); if (ps.notes.length > 40) ps.notes.shift();
       // progresser en jouant : un peu plus vite qu'à l'entraînement seul, surtout s'il joue bien
-      const g = Math.max(0, p.pa - o) * 0.006 * (min / 80) * (0.6 + note / 12);
+      const g = Math.max(0, p.pa - o) * 0.006 * (min / 80) * (0.6 + note / 12) * (RM.pretNiveau ? RM.pretNiveau(c, o) : 1);
       for (const [k] of RM.ATTRS) p.a[k] = RM.r2(clamp(p.a[k] + g / 5 * (0.6 + RM.R() * 0.8), 1, 20));
       p.moral = clamp(p.moral + (tit ? 1 : -0.3), 0, 100);
       if (RM.chance(0.012 * min / 80 * (p.fragil / 10))) RM.blesser(W, p, 'en match (prêt)');
@@ -4309,6 +4310,8 @@ window.PHOTOS = {};
     const ligne = (p) => { const ps = p.pretSt, n = RM.avg(ps.notes.slice(-4)); return `<b>${RM.nm(p)}</b> (${RM.club(W, ps.club).nom}) : ${ps.mj} match${ps.mj > 1 ? 's' : ''}, ${ps.tit} titularisation${ps.tit > 1 ? 's' : ''}, ${ps.essais} essai${ps.essais > 1 ? 's' : ''}, dernières notes ${n.toFixed(1)}/10, note ${p.prete.ovr0} → ${RM.ovr(p)}.`; };
     RM.mail(W, 'Formation', RM.staffNom(W, 'formation'), 'Point mensuel sur nos joueurs prêtés', l.map(ligne).join('<br>') + '<br><br>Le détail est dans le centre de formation, onglet « Prêts ».', [['Voir les prêts', 'go:formation']]);
   };
+  // le niveau du club d'accueil compte : jouer plus haut fait progresser plus vite, jouer plus bas moins vite
+  RM.pretNiveau = (c, o) => clamp(1 + ((c.force || o) - o) / 40, 0.7, 1.35);
   RM.rappelPret = (W, pid) => {
     const p = W.players[pid]; if (!p || !p.prete) return 'Ce joueur n\'est pas prêté.';
     const ps = p.pretSt; if (ps && ps.mj) p.carriere.push({ saison: W.season.year + '-' + String(W.season.year + 1).slice(2), club: RM.club(W, ps.club).court + ' (prêt)', mj: ps.mj, tit: ps.tit, essais: ps.essais, pts: ps.pts, note: RM.r1(RM.avg(ps.notes)), ovr: RM.ovr(p) });
@@ -9069,6 +9072,103 @@ window.PHOTOS = {};
 
 </script>
 <script>
+// Mon club fondé (quand je ne l'entraîne pas) : il a un vrai effectif, et son championnat amateur
+// se joue journée par journée (calcul léger fondé sur le niveau des clubs). Son classement final
+// sert aux montées et descentes. L'écran « Mon club fondé » montre l'équipe, le classement et les résultats.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  const DIVS_OK = (d) => d >= 3 && d <= 6;
+  // ---------- effectif ----------
+  RM.equiperFonde = (W) => {
+    const c = RM.clubFonde && RM.clubFonde(W); if (!c || !DIVS_OK(c.div)) return null;
+    if (RM.squad(W, c.id).filter((p) => !p.jeune).length < 26) RM.equipBas(W, c);
+    c.leger = false;
+    return c;
+  };
+  const all0 = RM.allegerClub;
+  RM.allegerClub = (W, c) => { if (W.my && c.id === W.my.clubPerso && c.id !== W.my.club) return; return all0(W, c); };
+  // ---------- calendrier aller-retour (méthode du cercle) ----------
+  const tours = (ids) => {
+    const L = ids.slice(); if (L.length % 2) L.push(null);
+    const n = L.length, R = [];
+    for (let r = 0; r < n - 1; r++) {
+      const m = [];
+      for (let i = 0; i < n / 2; i++) { const a = L[i], b = L[n - 1 - i]; if (a != null && b != null) m.push(r % 2 ? [b, a] : [a, b]); }
+      R.push(m); L.splice(1, 0, L.pop());
+    }
+    return R.concat(R.map((m) => m.map(([a, b]) => [b, a])));
+  };
+  RM.calFonde = (W) => {
+    const c = RM.clubFonde && RM.clubFonde(W); if (!c || !DIVS_OK(c.div)) return null;
+    const y = W.season.year, F = W.season.fonde;
+    if (F && F.saison === y && F.club === c.id && F.div === c.div) return F;
+    const ids = W.clubs.filter((x) => x.div === c.div).map((x) => x.id);
+    let d = y + '-09-06'; while (RM.dow(d) !== 5) d = RM.addDays(d, 1);
+    const J = [];
+    for (const m of tours(ids)) {
+      while (d >= y + '-12-20' && d <= (y + 1) + '-01-04') d = RM.addDays(d, 7); // trêve de Noël
+      J.push({ date: d, m: m.map(([h, a]) => ({ h, a, sh: null, sa: null })) });
+      d = RM.addDays(d, J.length % 5 === 0 ? 14 : 7); // une semaine de repos toutes les 5 journées
+    }
+    const T = {}; for (const id of ids) T[id] = { id, J: 0, G: 0, N: 0, P: 0, pp: 0, pc: 0, ep: 0, ec: 0, pts: 0 };
+    W.season.fonde = { saison: y, club: c.id, div: c.div, lig: RM.DIVS[c.div].lig, J, T };
+    return W.season.fonde;
+  };
+  // ---------- une journée ----------
+  const essaisDe = (pts) => { let e = Math.max(0, Math.round((pts - RM.rnd(3, 9)) / 6.2)); return Math.min(e, Math.floor(pts / 5)); };
+  const jouerMatch = (W, F, x) => {
+    const fh = RM.club(W, x.h).force + 2.5, fa = RM.club(W, x.a).force, d = (fh - fa) / 4.5;
+    x.sh = Math.max(0, Math.round(19 + d * 3.2 + RM.gauss(8))); x.sa = Math.max(0, Math.round(17 - d * 3.2 + RM.gauss(8)));
+    x.eh = essaisDe(x.sh); x.ea = essaisDe(x.sa);
+    const th = F.T[x.h], ta = F.T[x.a];
+    if (!th || !ta) return;
+    for (const [t, pp, pc, ep, ec] of [[th, x.sh, x.sa, x.eh, x.ea], [ta, x.sa, x.sh, x.ea, x.eh]]) {
+      t.J++; t.pp += pp; t.pc += pc; t.ep += ep; t.ec += ec;
+      if (pp > pc) { t.G++; t.pts += 4; } else if (pp === pc) { t.N++; t.pts += 2; } else { t.P++; if (pc - pp <= 5) t.pts++; }
+      if (ep - ec >= 3) t.pts++;
+    }
+  };
+  // stats des joueurs du club fondé : le XV et le banc du jour
+  const statsFonde = (W, c, x) => {
+    const L = RM.autoLineup(W, c.id); if (!L) return;
+    const pour = x.h === c.id ? x.sh : x.sa, contre = x.h === c.id ? x.sa : x.sh, ess = x.h === c.id ? x.eh : x.ea;
+    const tit = L.slice(1, 16).map((id) => W.players[id]).filter(Boolean), banc = L.slice(16, 24).map((id) => W.players[id]).filter(Boolean);
+    const marq = []; for (let i = 0; i < ess; i++) { const p = RM.pick(tit.filter((q) => ['AI', 'AR', 'CE', '3L', '3C', 'TA', 'DM'].includes(q.poste)) || tit); if (p) marq.push(p.id); }
+    for (const p of tit.concat(banc)) {
+      const t = tit.includes(p), st = p.st = p.st || {};
+      st.mj = (st.mj || 0) + 1; if (t) st.tit = (st.tit || 0) + 1; st.min = (st.min || 0) + (t ? RM.rnd(60, 80) : RM.rnd(10, 30));
+      const e = marq.filter((id) => id === p.id).length; st.essais = (st.essais || 0) + e; st.pts = (st.pts || 0) + e * 5;
+      const note = RM.r1(clamp(6 + (pour - contre) / 25 + e * 0.6 + RM.gauss(0.7), 3, 9.5));
+      st.noteSum = (st.noteSum || 0) + note; p.notes = (p.notes || []).concat(note).slice(-20);
+    }
+    x.marq = marq;
+  };
+  const tick = (W) => {
+    if (!W.my || !W.my.clubPerso) return;
+    const F = RM.calFonde(W); if (!F) return;
+    const c = RM.equiperFonde(W); if (!c) return;
+    for (const j of F.J) {
+      if (j.date > W.date) break;
+      if (j.m[0] && j.m[0].sh != null) continue;
+      for (const x of j.m) { jouerMatch(W, F, x); if (x.h === c.id || x.a === c.id) statsFonde(W, c, x); }
+    }
+  };
+  RM.tickFonde = tick;
+  const adv0 = RM.advance;
+  RM.advance = (W, ...a) => { const r = adv0(W, ...a); try { tick(W); } catch (e) { /* jamais bloquant */ } return r; };
+  // classement : celui joué journée par journée remplace la simulation d'un coup
+  RM.tableFonde = (W) => { const F = W.season.fonde; if (!F) return []; return Object.values(F.T).sort((x, y) => y.pts - x.pts || (y.pp - y.pc) - (x.pp - x.pc) || y.ep - x.ep); };
+  const cb0 = RM.classementBas;
+  RM.classementBas = (W, d) => {
+    const F = W.season.fonde;
+    if (F && F.div === d && F.saison === W.season.year && F.J.length && F.J[F.J.length - 1].m.every((x) => x.sh != null)) return RM.tableFonde(W).map((t) => ({ id: t.id, pts: t.pts, G: t.G, P: t.P, N: t.N }));
+    return cb0(W, d);
+  };
+})(globalThis.RM);
+
+</script>
+<script>
 'use strict';
 // =====================================================================
 //  Boîte à outils de l'interface : icônes, étoiles, portraits, graphiques,
@@ -9975,7 +10075,7 @@ function setPoste2(id, poste) { W.players[id].train.poste2 = poste || null; rend
 function setStatut(id, s) { toast(esc(RM.changerStatut(W, id, s))); render(); }
 function talk(id, ton) { toast(esc(RM.entretien(W, id, ton))); render(); }
 function doListe(id) { toast(esc(RM.toggleListe(W, id))); render(); }
-function doLoan(id) { RM.bind(W); toast(esc(RM.loan(W, id))); render(); }
+function doLoan(id) { RM.bind(W); pretModal(id); }
 function confirmLiberer(id) { const p = W.players[id]; const reste = Math.max(0, p.contrat.fin - W.season.year) * p.contrat.salaire * 0.5; modal(`<h2>Libérer ${esc(RM.nm(p))} ?</h2><p>Le contrat est rompu. Indemnité de rupture : <b>${fk(reste)}</b> (la moitié du salaire restant dû). Le joueur devient libre et peut signer ailleurs. La cohésion baisse un peu.</p><div class="row"><button class="btn warn" onclick="toast(esc(RM.liberer(W,${id})));closeModal();go('effectif')">Libérer</button><button class="btn" onclick="closeModal()">Annuler</button></div>`); }
 
 // ---------- Composition et tactique ----------
@@ -10314,12 +10414,42 @@ function pretsView(l) {
       <div class="row" style="gap:8px;margin-top:8px;align-items:center"><span class="mut tiny">Sa note sur un an</span>${sparkO(p)}<span style="flex:1"></span><button class="btn sm" onclick="rappel(${p.id})">Rappeler</button></div></div>`; }).join('')}</div>`;
 }
 function rappel(id) { RM.bind(W); toast(esc(RM.rappelPret(W, id))); render(); }
-function pretModal(id) {
-  const p = W.players[id], o = RM.ovr(p);
-  const cl = W.clubs.filter((x) => x.div === 2).map((c) => [c, Math.max(0.15, Math.min(0.95, 0.55 + (o - c.force + 3) / 18)), o >= c.force - 3]).sort((a, b) => Math.abs(a[0].force - 2 - o) - Math.abs(b[0].force - 2 - o)).slice(0, 8);
-  modal(`<h2>Prêter ${esc(RM.nm(p))}</h2><div class="mut small">${p.age} ans · note ${o}. Un club plus faible lui donnera plus de temps de jeu ; un club plus fort le fera progresser au contact de meilleurs joueurs, s'il joue.</div>
-  <div style="margin-top:10px">${cl.map(([c, ch, tit]) => `<div class="li" style="cursor:pointer" onclick="pret(${id},${c.id})">${crest(c, 30)}<div style="flex:1"><b>${esc(c.nom)}</b><div class="mut tiny">Niveau ${c.force} · ${tit ? 'il serait plutôt titulaire' : 'il serait plutôt remplaçant'}</div></div><div class="tiny" style="text-align:right">Temps de jeu<br><b>${Math.round(ch * 100)} %</b> des matchs</div></div>`).join('')}</div>`);
+// ---------- Prêt : choix du club d'accueil, à tous les niveaux ----------
+let pretCat = 'conseil';
+function pretCats() {
+  const L = [['conseil', 'Conseillés'], ['d1', RM.DIV_LIGUE ? RM.DIV_LIGUE[1] || 'Division 1' : 'Division 1'], ['d2', RM.DIV_LIGUE ? RM.DIV_LIGUE[2] || 'Division 2' : 'Division 2'], ['etr', 'Étranger'], ['bas', 'Divisions amateurs']];
+  if (RM.clubFonde && RM.clubFonde(W)) L.push(['fonde', 'Mon club fondé']);
+  return L;
 }
+function pretInfos(c, o) {
+  const ch = Math.max(0.15, Math.min(0.95, 0.55 + (o - c.force + 3) / 18)), tit = o >= c.force - 3, f = RM.pretNiveau ? RM.pretNiveau(c, o) : 1;
+  return { ch, tit, prog: f >= 1.15 ? 'rapide (gros niveau)' : f >= 0.97 ? 'normale' : 'lente (niveau inférieur)', progCol: f >= 1.15 ? 'var(--green)' : f >= 0.97 ? 'inherit' : 'var(--orange)' };
+}
+function pretClubs(cat, o) {
+  const pas = (c) => c.id !== W.my.club;
+  let L;
+  if (cat === 'd1') L = W.clubs.filter((c) => c.div === 1 && pas(c));
+  else if (cat === 'd2') L = W.clubs.filter((c) => c.div === 2);
+  else if (cat === 'etr') L = W.clubs.filter((c) => c.div === 9);
+  else if (cat === 'bas') L = W.clubs.filter((c) => c.div >= 3 && c.div <= 6 && c.id !== W.my.clubPerso);
+  else if (cat === 'fonde') L = [RM.clubFonde(W)];
+  else L = W.clubs.filter((c) => pas(c) && c.div <= 9 && c.force); // conseillés : le meilleur compromis temps de jeu / progression
+  L = L.filter(Boolean);
+  const score = (c) => { const x = pretInfos(c, o); return x.ch * (RM.pretNiveau ? RM.pretNiveau(c, o) : 1); };
+  return cat === 'conseil' ? L.sort((a, b) => score(b) - score(a)).slice(0, 8) : L.sort((a, b) => b.force - a.force);
+}
+function ligueDe(c) { return c.div === 9 ? (RM.LIGUES_ETR && RM.LIGUES_ETR[c.ligue] ? RM.LIGUES_ETR[c.ligue].nom : c.pays || 'Étranger') : (RM.DIV_LIGUE && RM.DIV_LIGUE[c.div]) || ''; }
+function pretModal(id, cat) {
+  if (cat) pretCat = cat;
+  const p = W.players[id], o = RM.ovr(p), cats = pretCats();
+  if (!cats.some((x) => x[0] === pretCat)) pretCat = 'conseil';
+  const cl = pretClubs(pretCat, o);
+  modal(`<h2>Prêter ${esc(RM.nm(p))}</h2><div class="mut small">${p.age} ans · ${esc(RM.POSTES[p.poste])} · note ${o}. Un club plus faible lui donne du temps de jeu mais le fait moins progresser ; un club plus fort le fait progresser plus vite, à condition qu'il joue.</div>
+  <div style="margin-top:10px">${segB(pretCat, cats, 'pretCatSet')}</div>
+  <div style="margin-top:10px;max-height:58vh;overflow:auto">${cl.length ? cl.map((c) => { const x = pretInfos(c, o); return `<div class="li" style="cursor:pointer" onclick="pret(${id},${c.id})">${crest(c, 30)}<div style="flex:1;min-width:0"><b>${esc(c.nom)}</b>${c.id === W.my.clubPerso ? ' <span class="tag">ton club</span>' : ''}<div class="mut tiny">${esc(ligueDe(c))} · niveau ${Math.round(c.force)} · ${x.tit ? 'plutôt titulaire' : 'plutôt remplaçant'} · progression <span style="color:${x.progCol}">${x.prog}</span></div></div><div class="tiny" style="text-align:right">Temps de jeu<br><b>${Math.round(x.ch * 100)} %</b> des matchs</div></div>`; }).join('') : '<div class="mut small">Aucun club dans cette catégorie.</div>'}</div>`);
+  UI.pretId = id;
+}
+function pretCatSet(k) { pretModal(UI.pretId, k); }
 
 // ---------- Staff ----------
 S.staff = () => {
@@ -14411,6 +14541,62 @@ function celebrerTitres() {
 }
 const celebRender0 = render;
 render = function () { celebRender0(); setTimeout(celebrerTitres, 120); };
+
+</script>
+<script>
+// Écran « Mon club fondé » : une petite fenêtre sur le club que je possède sans l'entraîner.
+let cfTab = 'equipe';
+function setCfTab(k) { cfTab = k; render(); }
+S.clubfonde = () => {
+  const c = RM.clubFonde(W);
+  if (!c) return `<h2>Mon club fondé</h2><div class="card"><div class="small">Tu n'as pas de club fondé que tu n'entraînes pas. Tu peux en créer un dans <b>Ma carrière</b>.</div><button class="btn pri" style="margin-top:10px" onclick="go('carriere')">Ma carrière</button></div>`;
+  RM.equiperFonde(W); const F = RM.calFonde(W);
+  const lg = c.div === 1 ? RM.DIV_LIGUE[1] : c.div === 2 ? RM.DIV_LIGUE[2] : (RM.DIVS[c.div] || {}).lig || '';
+  const T = RM.tableFonde(W), rang = T.findIndex((t) => t.id === c.id) + 1, row = T[rang - 1];
+  const I = c.investi || {};
+  const joues = F ? F.J.filter((j) => j.m[0] && j.m[0].sh != null) : [], prochain = F ? F.J.find((j) => !(j.m[0] && j.m[0].sh != null)) : null;
+  const monMatch = (j) => j && j.m.find((x) => x.h === c.id || x.a === c.id);
+  const dernier = joues.length ? monMatch(joues[joues.length - 1]) : null, pm = monMatch(prochain);
+  const adv = (x) => RM.club(W, x.h === c.id ? x.a : x.h);
+  const res = (x) => { const p = x.h === c.id ? x.sh : x.sa, q = x.h === c.id ? x.sa : x.sh; return { p, q, v: p > q ? 'V' : p === q ? 'N' : 'D' }; };
+  const head = `<div class="row" style="gap:14px;align-items:center;flex-wrap:wrap">${crest(c, 58)}<div style="flex:1;min-width:200px"><h2 style="margin:0">${esc(c.nom)}</h2><div class="mut small">${esc(lg)} · ${esc(c.ville || '')} · entraîneur ${esc((I.coach && I.coach.nom) || c.coach || '—')}${I.coach ? ' (' + I.coach.niv + '/20)' : ''}</div></div>
+    <div class="kpis3" style="min-width:280px"><div><div class="mut small">Classement</div><b>${rang && row && row.J ? rang + (rang === 1 ? 'er' : 'e') : '—'}</b></div><div><div class="mut small">Bilan</div><b>${row ? `${row.G}V ${row.N}N ${row.P}D` : '—'}</b></div><div><div class="mut small">Trésorerie</div><b>${I.tresor != null ? RM.fk(I.tresor) : '—'}</b></div></div></div>
+    <div class="grid g2" style="margin-top:12px"><div class="card"><h3>Dernier match</h3>${dernier ? (() => { const r = res(dernier), a = adv(dernier); return `<div class="row" style="gap:10px">${crest(a, 30)}<span style="flex:1">${dernier.h === c.id ? 'contre' : 'à'} ${esc(a.nom)}</span><b style="color:${r.v === 'V' ? 'var(--green)' : r.v === 'D' ? 'var(--red)' : 'inherit'}">${r.p}-${r.q}</b></div>${(dernier.marq || []).length ? `<div class="mut tiny" style="margin-top:6px">Essais : ${dernier.marq.map((id) => W.players[id] ? esc(RM.nm(W.players[id])) : '').filter(Boolean).join(', ')}</div>` : ''}`; })() : '<div class="mut small">Pas encore de match joué.</div>'}</div>
+    <div class="card"><h3>Prochain match</h3>${pm ? `<div class="row" style="gap:10px">${crest(adv(pm), 30)}<span style="flex:1">${pm.h === c.id ? 'contre' : 'à'} ${esc(adv(pm).nom)}</span><span class="mut small">${RM.fdate(prochain.date)}</span></div>` : '<div class="mut small">Saison terminée.</div>'}</div></div>
+    <div style="height:12px"></div>${tabs(cfTab, [['equipe', 'Équipe alignée'], ['effectif', 'Effectif'], ['classement', 'Classement'], ['resultats', 'Résultats'], ['gestion', 'Gestion']], 'setCfTab')}`;
+  let body = '';
+  const sq = RM.squad(W, c.id).filter((p) => !p.jeune);
+  const tag = (p) => p.kid ? ' <span class="tag" title="Ton enfant">fils</span>' : p.prete && p.club === W.my.club ? ' <span class="tag">prêté</span>' : '';
+  if (cfTab === 'equipe') {
+    const L = RM.autoLineup(W, c.id) || [];
+    const ligne = (n) => { const p = W.players[L[n]]; return p ? `<div class="li nrow" onclick="fiche(${p.id})"><span class="num" style="width:26px">${n}</span>${posTag(RM.slotPoste(n))}<span style="flex:1">${esc(RM.nm(p))}${tag(p)}</span>${badgeN(RM.ovr(p))}</div>` : ''; };
+    // les joueurs que je lui ai prêtés figurent aussi dans l'équipe du jour
+    const pretes = Object.values(W.players).filter((p) => p.club === W.my.club && p.prete && p.prete.club === c.id);
+    body = `<div class="grid g2"><div class="card"><h3>XV de départ</h3>${Array.from({ length: 15 }, (_, i) => ligne(i + 1)).join('')}</div><div class="card"><h3>Remplaçants</h3>${Array.from({ length: 8 }, (_, i) => ligne(i + 16)).join('')}
+      ${pretes.length ? `<h3 style="margin-top:12px">Prêtés par ${esc(RM.myClub(W).nom)}</h3>${pretes.map((p) => { const s = p.pretSt || { mj: 0, essais: 0, notes: [] }; return `<div class="li nrow" onclick="fiche(${p.id})">${posTag(p.poste)}<span style="flex:1">${esc(RM.nm(p))}</span><span class="mut tiny">${s.mj} match${s.mj > 1 ? 's' : ''} · ${s.essais} essai${s.essais > 1 ? 's' : ''}</span></div>`; }).join('')}` : ''}
+      <div class="mut tiny" style="margin-top:8px">C'est l'entraîneur du club qui compose l'équipe. Quand tu reprendras les commandes, tu auras toute l'interface.</div></div></div>`;
+  } else if (cfTab === 'effectif') {
+    body = `<div class="card" style="overflow:auto"><table class="tbl"><thead><tr><th>Joueur</th><th>Poste</th><th>Âge</th><th>Note</th><th>Matchs</th><th>Essais</th><th>Note moy.</th></tr></thead><tbody>${sq.sort((a, b) => RM.ovr(b) - RM.ovr(a)).map((p) => { const s = p.st || {}; return `<tr class="nrow" onclick="fiche(${p.id})"><td>${esc(RM.nm(p))}${tag(p)}</td><td>${posTag(p.poste)}</td><td>${p.age}</td><td>${badgeN(RM.ovr(p))}</td><td>${s.mj || 0}</td><td>${s.essais || 0}</td><td>${s.mj ? (s.noteSum / s.mj).toFixed(1) : '–'}</td></tr>`; }).join('')}</tbody></table></div>`;
+  } else if (cfTab === 'classement') {
+    body = `<div class="card" style="overflow:auto"><h3>${esc(lg)}</h3><table class="tbl"><thead><tr><th>#</th><th>Club</th><th>J</th><th>G</th><th>N</th><th>P</th><th>Diff.</th><th>Pts</th></tr></thead><tbody>${T.map((t, i) => { const k = RM.club(W, t.id); return `<tr style="${t.id === c.id ? 'font-weight:700;background:rgba(48,213,200,.10)' : ''}"><td>${i + 1}</td><td><span class="row" style="gap:6px">${crest(k, 20)}${esc(k.nom)}</span></td><td>${t.J}</td><td>${t.G}</td><td>${t.N}</td><td>${t.P}</td><td>${t.pp - t.pc > 0 ? '+' : ''}${t.pp - t.pc}</td><td><b>${t.pts}</b></td></tr>`; }).join('')}</tbody></table><div class="mut tiny" style="margin-top:6px">Les 2 premiers montent, les 2 derniers descendent.</div></div>`;
+  } else if (cfTab === 'resultats') {
+    body = `<div class="card">${F ? F.J.map((j, i) => { const x = monMatch(j); if (!x) return ''; const a = adv(x), fait = x.sh != null, r = fait ? res(x) : null; return `<div class="li"><span class="mut tiny" style="width:84px">J${i + 1} · ${RM.fdate(j.date)}</span>${crest(a, 22)}<span style="flex:1">${x.h === c.id ? 'contre' : 'à'} ${esc(a.nom)}</span>${fait ? `<b style="color:${r.v === 'V' ? 'var(--green)' : r.v === 'D' ? 'var(--red)' : 'inherit'}">${r.v} ${r.p}-${r.q}</b>` : '<span class="mut tiny">à venir</span>'}</div>`; }).join('') : '<div class="mut small">Pas de calendrier pour ce championnat.</div>'}</div>`;
+  } else {
+    body = typeof investPanel === 'function' ? investPanel() : '';
+  }
+  return head + body;
+};
+// entrée de menu, seulement si j'ai un club fondé que je n'entraîne pas
+const cfRenderSide0 = renderSide;
+renderSide = function () {
+  const g = MENU[0][1], i = g.findIndex((x) => x[0] === 'clubfonde'), on = W && W.my && RM.clubFonde(W);
+  if (on && i < 0) g.splice(g.findIndex((x) => x[0] === 'carriere') + 1, 0, ['clubfonde', 'stadium', 'Mon club fondé']);
+  if (!on && i >= 0) g.splice(i, 1);
+  cfRenderSide0();
+};
+// lien depuis le panneau de gestion (Ma carrière)
+const cfInvest0 = investPanel;
+investPanel = function () { const h = cfInvest0(); return h && UI.screen !== 'clubfonde' ? `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn pri" onclick="go('clubfonde')">${ic('users', 14)} Voir l'équipe, le classement et les résultats</button></div>` + h : h; };
 
 </script>
 </body>
