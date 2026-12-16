@@ -531,6 +531,17 @@ body.aopen #apanel { display: flex; }
 .actc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .actc.off{opacity:.55}
 
+/* ---------- Palmarès et carrière ---------- */
+.trogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.tro { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, rgba(212,175,55,.16), rgba(255,255,255,.03)); border: 1px solid rgba(212,175,55,.35); }
+.troi { font-size: 30px; line-height: 1; }
+.tron { font-size: 26px; font-weight: 800; color: var(--gold); min-width: 30px; text-align: right; }
+.pj { height: 12px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 6px; }
+.pjb { height: 100%; border-radius: 8px; background: linear-gradient(90deg, #64748b, var(--gold)); }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; color: #fff; }
+.distinc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.distinc span { padding: 3px 9px; border-radius: 999px; font-size: 12px; background: rgba(212,175,55,.15); border: 1px solid rgba(212,175,55,.35); }
+
 </style>
 <style>
 /* ============================================================
@@ -2101,6 +2112,7 @@ window.PHOTOS = {};
   // Pendant un appel du cœur, RM.R() tire dans la graine de la partie en cours.
   let CUR = null;
   RM.bind = (W) => { CUR = W; };
+  RM.cur = () => CUR;
   RM.R = () => {
     const s = CUR.rng; let a = s.a | 0;
     a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
@@ -2861,7 +2873,7 @@ window.PHOTOS = {};
       const coh = isMe ? (W.my.cohesion - 50) / 40 * 0.6 : 0; // 50 = cohésion d'un vestiaire ordinaire, comme celle supposée des clubs IA
       const prep = isMe && W.my.prepAdvDone ? 0.15 + 0.1 * RM.sk(W, 'video') + 0.05 * RM.il(W, 'video') : 0;
       // avantage du terrain : public, voyage, pelouse (le moteur ajoute déjà un petit bonus par duel)
-      const amb = !home ? 0 : isMe ? 0.08 + (RM.il(W, 'terrain') - 2) * 0.04 + (W.my.lastFill || 0.8) * 0.25 : 0.3;
+      const amb = !home ? 0 : isMe ? 0.08 + (RM.il(W, 'terrain') - 2) * 0.04 + (W.my.lastFill || 0.8) * 0.25 + (RM.bonusStade ? RM.bonusStade(W) : 0) : 0.3;
       const mai = isMe ? (W.my.maitrise - 50) / 50 * 0.3 : 0;
       const media = isMe && W.my.media ? RM.coachMental(W) : (mine && !isMe && W.my.media ? RM.advMental(W) : 0);
       return { team: coh * 0.5 + amb, mental: coh * 0.5 + prep + mai + media };
@@ -3102,7 +3114,7 @@ window.PHOTOS = {};
       'Billetterie': mc.billet, 'Abonnements': mc.abos, 'Hospitalités': mc.hosp,
       'Partenariats': RM.sum(W.my.sponsors.map((s) => s.montant)) / 12 * (1 + 0.04 * RM.il(W, 'bureaux')),
       'Droits audiovisuels': RM.tvMensuel(W), 'Boutique et produits dérivés': RM.boutiqueMois ? RM.boutiqueMois(W) : (W.my.fans * 1.1 + c.rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) * (W.date.slice(5, 7) === '01' ? 1.8 : 1),
-      'Événements au stade': (W.my.stade.ecran + W.my.stade.loges / 25) * 7, 'Primes sportives': mc.primes, 'Ventes de joueurs': mc.ventes
+      'Événements au stade': (W.my.stade.ecran + W.my.stade.loges / 25) * 7 + (W.my.stade.ferme ? 70 : 0), 'Primes sportives': mc.primes, 'Ventes de joueurs': mc.ventes
     };
     const dep = {
       'Salaires des joueurs': RM.masse(W) / 12 + RM.sum(RM.youth(W).map((y) => y.contrat.salaire)) / 12,
@@ -3344,6 +3356,7 @@ window.PHOTOS = {};
     if (fx.comp === 'Amical') return 0.4;
     if (fx.comp === 'Top 14') return 1;
     if (fx.comp === 'Pro D2') return 0.8;
+    if (RM.isBas && RM.isBas(fx.comp)) return 0.6;
     if (fx.comp === 'Challenge Cup') return fx.poule ? 0.85 : 1.15;
     if (fx.comp === 'Champions Cup') return fx.poule ? 1.2 : 1.45;
     return 1.3; // phases finales
@@ -3427,7 +3440,7 @@ window.PHOTOS = {};
     S.po = S.po || {};
     if (!S.tables && S.table) { S.tables = { 'Top 14': S.table }; delete S.table; }
     if (S.phase === 'preparation' && F.some((f) => RM.isLeague(f.comp) && f.res)) S.phase = 'reguliere';
-    for (const lg of RM.LIGUES) leagueCheck(W, lg);
+    for (const lg of RM.LIGUES) { if (RM.PO[lg]) leagueCheck(W, lg); else if (RM.basCheck) RM.basCheck(W, lg); }
     accessCheck(W);
     if (RM.euroCheck) RM.euroCheck(W);
     S.fixtures.sort((a, b) => a.date.localeCompare(b.date));
@@ -3667,7 +3680,7 @@ window.PHOTOS = {};
     'Samoa': [-172.1, -13.8, 'Centres, troisièmes lignes', 42], 'Japon': [138.5, 36.2, 'Le Japon recrute plus qu\'il ne vend', 40]
   };
   RM.regionOf = (nat) => Object.keys(RM.REGIONS).find((r) => RM.REGIONS[r].includes(nat)) || 'Europe';
-  RM.compOf = (W, p) => { if (!p.club) return p.ailleurs === 'Libre' ? 'Libres' : 'Étranger'; const c = RM.club(W, p.club); return c.div === 1 ? 'Top 14' : 'Pro D2'; };
+  RM.compOf = (W, p) => { if (!p.club) return p.ailleurs === 'Libre' ? 'Libres' : 'Étranger'; const c = RM.club(W, p.club); return c.div === 1 ? 'Top 14' : c.div === 2 ? 'Pro D2' : c.div === 9 ? 'Étranger' : RM.DIV_LIGUE[c.div] || 'Amateurs'; };
   RM.know = (W, p) => p.club === W.my.club ? 100 : (W.my.know[p.id] || 5);
 
   // fourchette estimée d'une valeur (attribut sur 20, note ou potentiel sur 100) selon la connaissance
@@ -4054,14 +4067,13 @@ window.PHOTOS = {};
     let downN = [];
     if (d2Joue) {
       const cand = R2.filter((id) => !up2.includes(id)).slice(-3).reverse();
-      downN = cand.filter((id) => id !== me).slice(0, 2);
-      if (cand.slice(0, 2).includes(me)) { W.my.cash -= 1500; RM.myClub(W).rep -= 6; W.my.board.confiance = 15; RM.mail(W, 'Président', 'Le président', 'Sauvés sur tapis vert', 'Sportivement, nous descendons en Nationale. La ligue nous maintient en Pro D2 pour raisons administratives, contre une amende de 1,5 M€. C\'est la dernière chance. (La Nationale n\'est pas jouable dans cette version.)', []); }
+      downN = cand.slice(0, 2);
     }
-    const upN = W.clubs.filter((c) => c.div === 3).map((c) => [c, c.force + RM.rnd(-3, 3)]).sort((a, b) => b[1] - a[1]).slice(0, downN.length).map((x) => x[0].id);
+    const upN = RM.montantsDe ? RM.montantsDe(W, 3, downN.length) : W.clubs.filter((c) => c.div === 3).map((c) => [c, c.force + RM.rnd(-3, 3)]).sort((a, b) => b[1] - a[1]).slice(0, downN.length).map((x) => x[0].id);
     // application
     for (const id of down1) { const c = RM.club(W, id); c.div = 2; RM.news(W, 'Top 14', `${c.nom} descend en Pro D2`, 'Fin d\'une aventure en Top 14.', 'resultats'); if (id === me) RM.myRelegation(W); }
     for (const id of up2) { const c = RM.club(W, id); c.div = 1; c.rep = Math.max(c.rep, 42); RM.news(W, 'Top 14', `${c.nom} monte en Top 14`, 'Le promu découvre l\'élite.', 'resultats'); if (id === me) RM.myPromotion(W); }
-    for (const id of downN) { const c = RM.club(W, id); c.div = 3; RM.news(W, 'Pro D2', `${c.nom} descend en Nationale`, 'Saison noire pour le club.', 'resultats'); }
+    for (const id of downN) { const c = RM.club(W, id); c.div = 3; if (id === me) RM.myRelegation(W); RM.news(W, 'Pro D2', `${c.nom} descend en Nationale`, 'Saison noire pour le club.', 'resultats'); }
     for (const id of upN) { const c = RM.club(W, id); c.div = 2; c.rep = Math.max(c.rep, 22); RM.equipClub(W, c); RM.news(W, 'Pro D2', `${c.nom} monte en Pro D2`, 'Le champion de Nationale découvre le monde professionnel.', 'resultats'); }
   };
   // mon club descend : moins d'argent, des joueurs qui partent, un président qui veut remonter tout de suite
@@ -4098,7 +4110,7 @@ window.PHOTOS = {};
     W.history.push({ saison: year + '-' + (year + 1), ligue: myLg, champion: S.champion || null, championD2: S.championD2 || null, europe: S.euroRes || null,
       classement: R.map((t) => [t.id, t.pts]), classementD2: R2.map((t) => [t.id, t.pts]), monRang: myRank, finances: RM.sum(W.my.mois.filter((m) => m.mois >= year + '-07' && m.mois <= (year + 1) + '-06').map((m) => m.net)) });
     // primes de classement (droits TV), bien plus faibles en Pro D2
-    W.my.mc.primes += (myLg === 'Top 14' ? [2400, 2000, 1700, 1500, 1300, 1200, 900, 800, 700, 600, 500, 400, 300, 200] : [700, 600, 500, 450, 400, 350, 300, 260, 230, 200, 180, 160, 140, 120, 100, 80])[myRank - 1] || 0;
+    W.my.mc.primes += (myLg === 'Top 14' ? [2400, 2000, 1700, 1500, 1300, 1200, 900, 800, 700, 600, 500, 400, 300, 200] : [700, 600, 500, 450, 400, 350, 300, 260, 230, 200, 180, 160, 140, 120, 100, 80])[myRank - 1] * (RM.myClub(W).div >= 3 && RM.ecoDiv ? RM.ecoDiv(RM.myClub(W).div) / 0.45 : 1) || 0;
     // 2. réputations
     R.forEach((t, i) => { const c = RM.club(W, t.id); c.rep = clamp(Math.round(c.rep + (7 - i) * 0.6), 20, 98); });
     R2.forEach((t, i) => { const c = RM.club(W, t.id); c.rep = clamp(Math.round(c.rep + (8.5 - i) * 0.35), 15, 70); });
@@ -4143,7 +4155,7 @@ window.PHOTOS = {};
     const pepite = gen.slice().sort((a, b) => b.pa - a.pa)[0];
     RM.mail(W, 'Formation', RM.staffNom(W, 'formation'), `Nouvelle génération : ${n} jeunes intègrent le centre`, `La détection a été menée. ${n} jeunes de 15-16 ans arrivent. Le plus prometteur : <b>${RM.nm(pepite)}</b> (${RM.POSTES[pepite.poste].toLowerCase()}).`, [['Centre de formation', 'go:formation']]);
     // 6. les autres clubs complètent leur effectif
-    for (const c of W.clubs.filter((x) => x.id !== W.my.club && x.div !== 3)) {
+    for (const c of W.clubs.filter((x) => x.id !== W.my.club && (x.div <= 2 || x.div === 9))) { // les clubs amateurs sont équipés le temps d'une saison seulement (divisions.js)
       const sq = RM.squad(W, c.id), dist = RM.distOf(c);
       for (const poste in dist) {
         let have = sq.filter((p) => p.poste === poste).length;
@@ -4489,7 +4501,7 @@ window.PHOTOS = {};
   RM.mediaMonthly = (W) => {
     const M = W.my.media; if (!M) return;
     // l'image publique déteint sur la réputation du coach, le président et les partenaires
-    W.my.manager.rep = clamp(Math.round((W.my.manager.rep + (M.image - W.my.manager.rep) * 0.06) * 10) / 10, 0, 100);
+    W.my.manager.rep = clamp(Math.round((W.my.manager.rep + ((RM.cibleRepCoach ? RM.cibleRepCoach(W, M.image) : M.image) - W.my.manager.rep) * 0.06) * 10) / 10, 0, 100);
     W.my.board.confiance = clamp(W.my.board.confiance + (M.image - 50) / 50, 0, 100);
     for (const s of W.my.sponsors) s.satisf = clamp(s.satisf + (M.image - 50) / 30, 0, 100);
     M.image = cl(M.image + (50 - M.image) * 0.15);
@@ -5595,17 +5607,19 @@ window.PHOTOS = {};
       return { ok: true, taille: json.length, stocke: data.length };
     } catch (e) { return { ok: false, erreur: e && e.name === 'QuotaExceededError' ? 'Espace de stockage du navigateur plein : supprime une ancienne partie ou exporte-la dans un fichier.' : String(e) }; }
   };
+  // la migration tire parfois au hasard (nouveau membre du staff…) : elle travaille sur la partie chargée, puis rend la main
+  const migrer = (W) => { const prev = RM.cur(); RM.bind(W); try { return RM.migrate(W); } finally { if (prev) RM.bind(prev); } };
   RM.load = async (slot) => {
     const raw = await getData(slot); if (!raw) return null;
-    return RM.migrate(RM.unpack(JSON.parse(await unzip(raw))));
+    return migrer(RM.unpack(JSON.parse(await unzip(raw))));
   };
   // pour les sauvegardes en ligne : la partie compressée telle qu'elle est stockée, et l'inverse
   RM.packedData = async (W) => { const json = RM.packJSON(W); return canZip ? zip(json) : json; };
-  RM.fromData = async (raw) => RM.migrate(RM.unpack(JSON.parse(await unzip(raw))));
+  RM.fromData = async (raw) => migrer(RM.unpack(JSON.parse(await unzip(raw))));
   RM.lastSlot = () => RM.store.getItem(KEY + 'last');
   RM.deleteSlot = (slot) => { RM.store.removeItem(KEY + 'save.' + slot); if (hasIDB) idbDo('readwrite', (st) => st.delete(slot)).catch(() => {}); writeSlots(RM.slots().filter((x) => x.slot !== slot)); };
   RM.exportJSON = (W) => JSON.stringify({ format: 'rugbymanager', v: W.v, W });
-  RM.importJSON = (txt) => { const o = JSON.parse(txt); if (!o || o.format !== 'rugbymanager' || !o.W) throw new Error('Ce fichier n\'est pas une sauvegarde Rugby Manager.'); return RM.migrate(o.W); };
+  RM.importJSON = (txt) => { const o = JSON.parse(txt); if (!o || o.format !== 'rugbymanager' || !o.W) throw new Error('Ce fichier n\'est pas une sauvegarde Rugby Manager.'); return migrer(o.W); };
 
   // Compatibilité : chaque version ajoute ce qui manque aux anciennes sauvegardes, sans rien effacer.
   RM.migrate = (W) => {
@@ -6375,7 +6389,8 @@ window.PHOTOS = {};
       const groupe = [];
       for (const [poste, q] of Object.entries(QUOTA)) groupe.push(...pool.filter((p) => p.poste === poste).slice(0, q));
       // niveau minimum : on ne sélectionne pas n'importe qui
-      const sel = groupe.filter((p) => RM.ovr(p) >= Math.min(74, RM.NATIONS[nat] - 14));
+      let sel = groupe.filter((p) => RM.ovr(p) >= Math.min(74, RM.NATIONS[nat] - 14));
+      if (nat === 'France' && RM.groupeFrance) sel = RM.groupeFrance(W, F, pool, sel);
       E.appel[nat] = sel.map((p) => p.id);
       for (const p of sel) p.sel = { actif: true, nat, comp: F.nom, jusqu: F.fin };
     }
@@ -6393,9 +6408,11 @@ window.PHOTOS = {};
     const ids = (etat(W).appel[nat] || []).map((id) => W.players[id]).filter((p) => p && !p.blessure);
     const top = ids.map(RM.ovr).sort((a, b) => b - a).slice(0, 15);
     const base = RM.NATIONS[nat] || 65;
-    return top.length >= 12 ? base * 0.55 + RM.avg(top) * 0.45 : base;
+    const f = top.length >= 12 ? base * 0.55 + RM.avg(top) * 0.45 : base;
+    return RM.ajustForce ? RM.ajustForce(W, nat, f) : f;
   };
   const affiches = (W, F, r) => {
+    if (F.paires) return F.paires(W, r);
     if (F.k === '6n') {
       // tournante classique sur 5 journées (domicile alterné selon l'année)
       const t = SIX.slice(), out = [];
@@ -6420,8 +6437,10 @@ window.PHOTOS = {};
         const groupe = (E.appel[nat] || []).map((id) => W.players[id]).filter((p) => p && !p.blessure).sort((x, y) => valeur(y) - valeur(x));
         // le XV et le banc
         const xv = [], banc = [];
+        const choix = nat === 'France' && RM.xvFrance ? RM.xvFrance(W, groupe) : null;
+        if (choix) { xv.push(...choix.xv); banc.push(...choix.banc); } else {
         for (const [poste, q] of Object.entries({ PG: 1, TA: 1, PD: 1, '2L': 2, '3L': 2, '3C': 1, DM: 1, DO: 1, CE: 2, AI: 2, AR: 1 })) xv.push(...groupe.filter((p) => p.poste === poste).slice(0, q));
-        banc.push(...groupe.filter((p) => !xv.includes(p)).slice(0, 8));
+        banc.push(...groupe.filter((p) => !xv.includes(p)).slice(0, 8)); }
         let essais = Math.round(pts / 7.5), bk = xv.filter((p) => ['AI', 'CE', 'AR', 'DM', 'DO'].includes(p.poste));
         for (const p of xv.concat(banc)) {
           const tit = xv.includes(p);
@@ -6433,7 +6452,7 @@ window.PHOTOS = {};
             (p.intlHist = p.intlHist || []).push({ date: W.date, vs: nat === h ? a : h, dom: nat === h, pour: pts, contre: nat === h ? sa : sh, note, tit, es, comp: F.nom });
             if (p.intlHist.length > (p.club === W.my.club ? 16 : 8)) p.intlHist.shift();
           }
-          if (p.club === W.my.club) res.notes[p.id] = note;
+          if (p.club === W.my.club || (nat === 'France' && W.my && W.my.france)) res.notes[p.id] = note;
           p.rep = clamp((p.rep || 0) + (tit ? 1.2 : 0.5) + (note >= 7.5 ? 1 : 0), 0, 99);
           p.fatigue = clamp(p.fatigue + (tit ? 30 : 14), 0, 100);
           p.moral = clamp(p.moral + (note >= 7 ? 3 : note < 5.5 ? -3 : 0) + (won ? 1 : -1), 0, 100);
@@ -6441,6 +6460,7 @@ window.PHOTOS = {};
         }
       }
       E.res.push(res);
+      if (RM.apresMatchIntl) RM.apresMatchIntl(W, F, res);
       if (F.k === '6n') {
         const T = E.table = E.table && E.table.k === W.season.year ? E.table : { k: W.season.year, rows: Object.fromEntries(SIX.map((n) => [n, { j: 0, v: 0, n: 0, d: 0, pp: 0, pc: 0, pts: 0 }])) };
         for (const [n, pp, pc] of [[h, sh, sa], [a, sa, sh]]) { const t = T.rows[n]; t.j++; t.pp += pp; t.pc += pc; if (pp > pc) { t.v++; t.pts += 4; } else if (pp === pc) { t.n++; t.pts += 2; } else { t.d++; if (pc - pp <= 7) t.pts++; } }
@@ -6492,6 +6512,7 @@ window.PHOTOS = {};
   RM.migrate = (W) => { const r = mig(W); if (!W.fixCaps && W.players) capsInit(W); return r; };
   // fenêtre en cours (pour l'interface)
   RM.fenetreEnCours = (W) => RM.fenetresIntl(W.season.year).find((F) => W.date >= F.debut && W.date <= F.fin) || null;
+  RM._intl = { appeler, jouer, liberer, force, valeur, eligible, etat, QUOTA, SIX };
   RM.prochaineFenetre = (W) => RM.fenetresIntl(W.season.year).find((F) => W.date < F.debut) || null;
 })(globalThis.RM);
 
@@ -6890,6 +6911,808 @@ window.PHOTOS = {};
 
 </script>
 <script>
+// Divisions amateurs et semi-pro : Nationale, Fédérale 1, 2 et 3 (clubs inventés).
+// Les clubs de ces divisions sont « légers » (pas d'effectif en mémoire) tant que mon club n'y joue pas :
+// leur saison est simulée d'un coup à la fin. Si mon club est dans l'une d'elles, ce championnat se joue
+// match par match, et ses clubs reçoivent un effectif le temps de la saison.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+
+  RM.DIVS = {
+    3: { lig: 'Nationale', eco: 0.2, cap: 3200, force: [46, 53], tv: 40, salaire: 0.7 },
+    4: { lig: 'Fédérale 1', eco: 0.08, cap: 1200, force: [39, 46], tv: 0, salaire: 0.35 },
+    5: { lig: 'Fédérale 2', eco: 0.035, cap: 450, force: [33, 39], tv: 0, salaire: 0.12 },
+    6: { lig: 'Fédérale 3', eco: 0.015, cap: 180, force: [27, 33], tv: 0, salaire: 0.05 }
+  };
+  RM.TAILLE_BAS = 12;
+  for (const [d, o] of Object.entries(RM.DIVS)) { RM.DIV_LIGUE[d] = o.lig; if (!RM.LIGUES.includes(o.lig)) RM.LIGUES.push(o.lig); }
+  RM.isBas = (lg) => Object.values(RM.DIVS).some((o) => o.lig === lg);
+  RM.divDe = (lg) => +Object.keys(RM.DIV_LIGUE).find((k) => RM.DIV_LIGUE[k] === lg);
+  RM.myDiv = (W) => RM.myClub(W).div;
+  // poids économique de la division de mon club, relatif au Top 14
+  RM.ecoDiv = (div) => div <= 1 ? 1 : div === 2 ? 0.45 : (RM.DIVS[div] || RM.DIVS[6]).eco;
+
+  // ---------- Noms inventés (lieux régionaux, aucun vrai club) ----------
+  const PRE = ['US', 'RC', 'SC', 'AS', 'Stade', 'CA', 'Union', 'Avenir', 'Entente', 'Olympique', 'Racing', 'Sporting'];
+  const LIEUX = ['Vallée d\'Aspe', 'Haut-Comminges', 'Lauragais', 'Bas-Armagnac', 'Côte Vermeille', 'Val d\'Adour', 'Lannemezan', 'Pays de Serres', 'Coteaux du Lot', 'Monts d\'Arrée',
+    'Val de Saône', 'Haute-Lande', 'Pays d\'Albret', 'Causses', 'Minervois', 'Corbières', 'Ségala', 'Quercy Blanc', 'Bigorre', 'Couserans', 'Pays de Gex', 'Bugey', 'Chartreuse', 'Vercors',
+    'Diois', 'Ardèche verte', 'Cévennes', 'Gâtinais', 'Vexin', 'Sologne', 'Bocage', 'Médoc', 'Entre-deux-Mers', 'Pays Basque intérieur', 'Soule', 'Chalosse', 'Tursan', 'Marensin',
+    'Born', 'Volvestre', 'Savès', 'Astarac', 'Pardiac', 'Rivière-Basse', 'Magnoac', 'Nébouzan', 'Fenouillèdes', 'Capcir', 'Conflent', 'Razès', 'Kabardès', 'Sidobre'];
+  const COLS = [['#1d4ed8', '#ffffff'], ['#b91c1c', '#111111'], ['#15803d', '#ffffff'], ['#f59e0b', '#111111'], ['#7c3aed', '#ffffff'], ['#0f766e', '#facc15'], ['#111827', '#ffffff'], ['#be185d', '#ffffff'],
+    ['#0369a1', '#facc15'], ['#a16207', '#111111'], ['#e11d48', '#1e3a8a'], ['#166534', '#facc15']];
+  // sigle de 3 lettres : « US Bigorre » → USB, « Entente Pays d'Albret » → EPA, « RC Copains » → RCC
+  RM.courtDe = (nom) => {
+    const t = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z ]/g, ' ').split(' ').filter((x) => x.length > 1 && !/^(de|du|des|la|le|les|d|l)$/i.test(x));
+    let s = /^[A-Z]{2,3}$/.test(t[0] || '') ? t[0] + t.slice(1).map((x) => x[0]).join('') : t.map((x) => x[0]).join('');
+    if (s.length < 3) s += (t[t.length - 1] || 'CLUB').slice(1);
+    return s.toUpperCase().slice(0, 3);
+  };
+  const nouvelId = (W) => Math.max(399, ...W.clubs.map((c) => c.id)) + 1;
+  const nomsPris = (W) => new Set(W.clubs.map((c) => c.nom));
+  RM.addClubBas = (W, div, nomImpose) => {
+    const o = RM.DIVS[div], id = nouvelId(W), pris = nomsPris(W);
+    let nom = nomImpose, k = id;
+    while (!nom || pris.has(nom)) { nom = PRE[k % PRE.length] + ' ' + LIEUX[(k * 7 + 3) % LIEUX.length]; k += 13; if (k > id + 3000) { nom = 'Club ' + id; break; } }
+    const lieu = nom.replace(/^\S+\s/, ''), [col, col2] = COLS[id % COLS.length];
+    const court = RM.courtDe(nom);
+    const force = o.force[0] + RM.rnd(0, o.force[1] - o.force[0]);
+    const club = { id, div, nom, court, col, col2, ville: lieu, stade: 'Stade municipal (' + lieu + ')', capacite: [0, 0, 0, 2500, 1500, 900, 600][div] + RM.rnd(0, 6) * 100, coach: RM.pick(RM.PRENOMS) + ' ' + RM.pick(RM.NOMS), force, rep: clamp(24 - (div - 3) * 4 + RM.rnd(0, 5), 4, 30), plan: RM.pick(['Conquête', 'Jeu au pied', 'Mouvement', 'Bunker']), cash: Math.round(o.cap * 0.3), palmares: [], leger: true };
+    W.clubs.push(club);
+    return club;
+  };
+  // crée les divisions qui manquent (nouvelle partie ou ancienne sauvegarde)
+  RM.initDivisions = (W) => {
+    if (W.divInit) return;
+    for (const d of [3, 4, 5, 6]) {
+      const L = W.clubs.filter((c) => c.div === d);
+      for (const c of L) { if (c.leger === undefined) c.leger = RM.squad(W, c.id).length < 20; if (!c.palmares) c.palmares = []; }
+      for (let i = L.length; i < RM.TAILLE_BAS; i++) RM.addClubBas(W, d);
+    }
+    W.divInit = 1;
+  };
+
+  // ---------- Effectifs : donnés le temps d'une saison, retirés ensuite ----------
+  RM.equipBas = (W, c) => {
+    const o = RM.DIVS[c.div]; if (!o) return;
+    if (RM.squad(W, c.id).length >= 26) { c.leger = false; return; }
+    const f0 = c.force; c.force = c.force - RM.FILL_BONUS.d2 + 4; // equipClub ajoute le bonus de Pro D2
+    RM.equipClub(W, c); c.force = f0; c.leger = false;
+    const sq = RM.squad(W, c.id);
+    const tot = RM.sum(sq.map((p) => p.contrat.salaire)) || 1, k = o.cap * 0.7 / tot;
+    for (const p of sq) { p.contrat.salaire = Math.max(1, Math.round(p.contrat.salaire * k)); p.rep = Math.min(p.rep || 10, 20 + (6 - c.div) * 3); }
+  };
+  RM.allegerClub = (W, c) => {
+    const garde = new Set([...(W.my.shortlist || []), ...(W.my.nego || []).map((n) => n.pid)]);
+    for (const p of Object.values(W.players)) {
+      if (p.club !== c.id || garde.has(p.id) || p.prete || p.kid || p.ancienMien || (p.carriere || []).some((x) => x.club === RM.myClub(W).court)) continue;
+      delete W.players[p.id]; if (W.my.know) delete W.my.know[p.id];
+    }
+    c.leger = true;
+  };
+
+  // ---------- Simulation d'une saison complète pour un championnat léger ----------
+  const simLigue = (W, d) => {
+    const ids = W.clubs.filter((c) => c.div === d).map((c) => c.id), T = {};
+    for (const id of ids) T[id] = { id, pts: 0, G: 0, P: 0, N: 0 };
+    for (const h of ids) for (const a of ids) {
+      if (h === a) continue;
+      const fh = RM.club(W, h).force + 2.5, fa = RM.club(W, a).force;
+      const p = 1 / (1 + Math.exp(-(fh - fa) / 4.5)), x = RM.R();
+      if (x < p - 0.03) { T[h].pts += 4 + (RM.chance(0.35) ? 1 : 0); T[h].G++; T[a].P++; if (RM.chance(0.3)) T[a].pts++; }
+      else if (x < p + 0.03) { T[h].pts += 2; T[a].pts += 2; T[h].N++; T[a].N++; }
+      else { T[a].pts += 4 + (RM.chance(0.3) ? 1 : 0); T[a].G++; T[h].P++; if (RM.chance(0.3)) T[h].pts++; }
+    }
+    return Object.values(T).sort((x, y) => y.pts - x.pts || RM.club(W, y.id).force - RM.club(W, x.id).force);
+  };
+  // classement final d'une division : réel si elle s'est jouée match par match, simulé sinon
+  RM.classementBas = (W, d) => {
+    const lg = RM.DIVS[d].lig, joue = W.season.fixtures.some((f) => f.comp === lg && f.res);
+    if (joue) return RM.ranking(W, lg).map((t) => ({ id: t.id, pts: t.pts - (t.pen || 0), G: t.G, P: t.P, N: t.N }));
+    W.basTab = W.basTab || {};
+    if (!W.basTab[d] || W.basTab[d].saison !== W.season.year) W.basTab[d] = { saison: W.season.year, rang: simLigue(W, d) };
+    return W.basTab[d].rang;
+  };
+  RM.montantsDe = (W, d, n) => RM.classementBas(W, d).slice(0, n).map((t) => t.id);
+
+  // ---------- Montées et descentes entre divisions amateurs ----------
+  const pr0 = RM.promoRelegation;
+  RM.promoRelegation = (W) => {
+    RM.initDivisions(W);
+    const tabs = {}; for (const d of [3, 4, 5, 6]) tabs[d] = RM.classementBas(W, d).map((t) => t.id);
+    const saison = W.season.year + '-' + (W.season.year + 1);
+    // champions des divisions amateurs (avant tout mouvement)
+    for (const d of [3, 4, 5, 6]) { const ch = RM.club(W, tabs[d][0]); if (ch) { ch.palmares = ch.palmares || []; ch.palmares.push(saison + ' (' + RM.DIVS[d].lig + ')'); } }
+    W.basHist = W.basHist || []; W.basHist.push({ saison, tabs: Object.fromEntries(Object.entries(tabs).map(([d, L]) => [d, L.slice()])) });
+    if (W.basHist.length > 30) W.basHist.shift();
+    const divAvant = RM.myDiv(W);
+    pr0(W); // Top 14 ↔ Pro D2 ↔ Nationale (la Nationale envoie ses deux premiers)
+    // Nationale ↔ Fédérale 1 ↔ Fédérale 2 ↔ Fédérale 3 : deux montent, deux descendent
+    for (const d of [3, 4, 5]) {
+      const bas = tabs[d].filter((id) => RM.club(W, id).div === d).slice(-2), haut = tabs[d + 1].slice(0, 2);
+      for (const id of bas) RM.club(W, id).div = d + 1;
+      for (const id of haut) RM.club(W, id).div = d;
+      const nm = (L) => L.map((id) => RM.club(W, id).nom).join(' et ');
+      if (bas.includes(W.my.club) || haut.includes(W.my.club) || d === 3) RM.news(W, RM.DIVS[d].lig, `${RM.DIVS[d].lig} : ${nm(haut)} montent`, `${nm(bas)} descendent en ${RM.DIVS[d + 1].lig}.`, 'resultats');
+    }
+    // garder 12 clubs par division amateur
+    for (const d of [3, 4, 5, 6]) {
+      const L = W.clubs.filter((c) => c.div === d);
+      for (let i = L.length; i < RM.TAILLE_BAS; i++) RM.addClubBas(W, d);
+      if (L.length > RM.TAILLE_BAS && d === 6) for (const c of L.filter((x) => x.id !== W.my.club).slice(RM.TAILLE_BAS - L.length)) c.div = 7; // sortent du jeu
+    }
+    const divApres = RM.myDiv(W);
+    if (divApres !== divAvant) RM.changementDivision(W, divAvant, divApres);
+  };
+  // mon club change de division : messages, économie
+  RM.changementDivision = (W, av, ap) => {
+    const c = RM.myClub(W), monte = ap < av, lg = RM.DIV_LIGUE[ap];
+    if (av >= 3 || ap >= 3) {
+      c.rep = clamp(c.rep + (monte ? 6 : -6), 4, 98); W.my.fans = clamp(W.my.fans + (monte ? 5 : -5), 5, 99);
+      for (const sp of W.my.sponsors) sp.montant = Math.round(sp.montant * (monte ? 1.4 : 0.7) / 5) * 5;
+      if (ap >= 3) RM.mail(W, 'Président', 'Le président', monte ? `Promus en ${lg} !` : `Relégués en ${lg}`, monte ? `Le club monte en ${lg}. Plus de moyens, des adversaires plus forts : il faudra recruter.` : `Saison noire : nous descendons en ${lg}. Les budgets baissent, mais on repart pour remonter tout de suite.`);
+      if (ap === 2 && av === 3) RM.mail(W, 'Président', 'Le président', 'Le monde professionnel !', 'Nous montons en Pro D2. Droits TV, partenaires plus gros, plafond salarial de la Pro D2 : un nouveau monde s\'ouvre.');
+    }
+  };
+
+  // ---------- Saison : mon championnat amateur se joue match par match ----------
+  const bs0 = RM.buildSeason;
+  RM.buildSeason = (W) => {
+    RM.initDivisions(W);
+    const d = RM.myDiv(W);
+    // les clubs des divisions amateurs où je ne joue pas redeviennent légers
+    for (const c of W.clubs.filter((x) => x.div >= 3 && x.div <= 7 && x.div !== d && !x.leger)) RM.allegerClub(W, c);
+    if (d >= 3 && RM.DIVS[d]) for (const c of W.clubs.filter((x) => x.div === d && x.id !== W.my.club)) RM.equipBas(W, c);
+    bs0(W);
+    if (d >= 3 && RM.DIVS[d]) {
+      const S = W.season, lg = RM.DIVS[d].lig, dates = S.cal.top14;
+      const ids = RM.shuffle(W.clubs.filter((c) => c.div === d).map((c) => c.id)), n = ids.length, t = ids.slice(), aller = [];
+      for (let r = 0; r < n - 1; r++) { const ms = []; for (let i = 0; i < n / 2; i++) ms.push(r % 2 ? [t[n - 1 - i], t[i]] : [t[i], t[n - 1 - i]]); aller.push(ms); t.splice(1, 0, t.pop()); }
+      const F = S.fixtures;
+      aller.forEach((ms, r) => ms.forEach(([h, a]) => F.push({ id: ++W.ids.m, j: r + 1, date: dates[r], h, a, comp: lg, res: null })));
+      aller.forEach((ms, r) => ms.forEach(([h, a]) => F.push({ id: ++W.ids.m, j: r + n, date: dates[r + n - 1], h: a, a: h, comp: lg, res: null })));
+      S.tables[lg] = Object.fromEntries(ids.map((id) => [id, RM.newRow()]));
+      // matchs amicaux contre des clubs de ma division (et pas contre un géant étranger)
+      const voisins = ids.filter((id) => id !== W.my.club);
+      for (const f of F.filter((x) => x.comp === 'Amical' && (x.h === W.my.club || x.a === W.my.club))) { const o = RM.pick(voisins); if (f.h === W.my.club) f.a = o; else f.h = o; }
+      S.fixtures.sort((a, b) => a.date.localeCompare(b.date));
+    }
+  };
+  // fin d'un championnat amateur joué : pas de phase finale, le premier est champion
+  RM.basCheck = (W, lg) => {
+    const S = W.season, F = S.fixtures.filter((f) => f.comp === lg);
+    if (!F.length || S.po[lg] || F.some((f) => !f.res)) return;
+    const R = RM.ranking(W, lg), d = RM.divDe(lg);
+    S.po[lg] = { champion: R[0].id, rang: R.map((t) => t.id) };
+    const me = R.findIndex((t) => t.id === W.my.club);
+    RM.news(W, lg, `${RM.club(W, R[0].id).nom} champion de ${lg}`, `${RM.club(W, R[0].id).nom} et ${RM.club(W, R[1].id).nom} montent${d > 3 ? ' en ' + RM.DIV_LIGUE[d - 1] : ' en Pro D2'}.`, 'resultats');
+    if (me === 0) { W.my.board.confiance = clamp(W.my.board.confiance + 25, 0, 100); W.my.fans = clamp(W.my.fans + 6, 0, 99); RM.mail(W, 'Président', 'Le président', `Champions de ${lg} !`, `Quelle saison ! Le titre et la montée. Le club grandit.`); }
+    else if (me === 1) RM.mail(W, 'Président', 'Le président', 'Montée assurée !', `Deuxièmes de ${lg} : nous montons.`);
+    else if (me >= R.length - 2 && d < 6) RM.mail(W, 'Président', 'Le président', 'Relégation', `Nous finissons ${me + 1}es : c'est la descente en ${RM.DIV_LIGUE[d + 1]}.`);
+    if (me >= 0) S.phase = 'intersaison';
+  };
+
+  // ---------- Économie de mon club dans une division amateur ----------
+  const isB = (W) => RM.myDiv(W) >= 3;
+  const D = (W) => RM.DIVS[RM.myDiv(W)] || RM.DIVS[6];
+  const capOf0 = RM.capOf; RM.capOf = (W) => isB(W) ? D(W).cap : capOf0(W);
+  const fct0 = RM.fonctionnement; RM.fonctionnement = (W) => isB(W) ? Math.round((60 + RM.myClub(W).rep * 4.5) * D(W).eco / 0.45) : fct0(W);
+  const tv0 = RM.tvMensuel; RM.tvMensuel = (W) => isB(W) ? D(W).tv : tv0(W);
+  if (RM.potPartenaires) { const pp0 = RM.potPartenaires; RM.potPartenaires = (W) => isB(W) ? (3500 + RM.myClub(W).rep * 55) * D(W).eco / 0.45 * (0.85 + W.my.fans / 200) : pp0(W); }
+  const ds0 = RM.demandeSalaire; RM.demandeSalaire = (W, p) => isB(W) ? Math.max(1, Math.round(ds0(W, p) * D(W).salaire / Math.max(0.6, 1))) : ds0(W, p);
+  if (RM.salaireCoach) { const sc0 = RM.salaireCoach; RM.salaireCoach = (W) => isB(W) ? Math.max(2, Math.round(8 * D(W).eco / 0.45 * (0.8 + (W.my.manager.rep || 55) / 250) * 10) / 10) : sc0(W); }
+
+  const so0 = RM.setObjective;
+  RM.setObjective = (W) => {
+    const d = RM.myDiv(W);
+    if (d < 3) return so0(W);
+    const ranked = W.clubs.filter((c) => c.div === d).sort((a, b) => RM.clubForce(W, b.id) - RM.clubForce(W, a.id));
+    const r = ranked.findIndex((c) => c.id === W.my.club) + 1; W.my.board.rangPrevu = r;
+    const up = d === 3 ? 'Pro D2' : RM.DIV_LIGUE[d - 1];
+    W.my.board.objectif = r <= 3 || W.my.proprio ? `Montée en ${up}` : r <= 8 ? 'Haut de tableau' : 'Maintien';
+    W.my.board.rangVise = r <= 3 || W.my.proprio ? 2 : r <= 8 ? 6 : 10;
+  };
+
+  // Dans les divisions amateurs, le staff est à temps partiel, les déplacements sont en bus et l'entretien coûte peu.
+  const FRAIS_BAS = ['Salaires du staff', 'Charges sociales', 'Formation', 'Entretien des installations', 'Déplacements', 'Frais médicaux'];
+  RM.kFraisBas = (W) => clamp(D(W).eco / 0.45 * 1.5, 0.05, 0.8);
+  const cm0 = RM.closeMonth;
+  RM.closeMonth = (W) => {
+    // le mois qui se termine appartenait à l'ancien club : on ne le facture pas au club qu'on vient de fonder
+    if (W.my.skipMois) { W.my.skipMois = false; W.my.mc = RM.newMonth(); W.my.coutsMedicaux = 0; if (RM.vieMois) RM.vieMois(W); return; }
+    if (!isB(W)) return cm0(W);
+    cm0(W);
+    const M = W.my.mois[W.my.mois.length - 1]; if (!M) return;
+    const k = RM.kFraisBas(W); let rendu = 0;
+    for (const cat of FRAIS_BAS) { const v = M.dep[cat] || 0, nv = Math.round(v * k); rendu += v - nv; M.dep[cat] = nv; }
+    M.net += rendu; W.my.cash = Math.round(W.my.cash + rendu); M.cash = W.my.cash;
+  };
+  const bp0 = RM.budgetPrevu;
+  RM.budgetPrevu = (W) => {
+    const b = bp0(W); if (!isB(W)) return b;
+    const k = RM.kFraisBas(W); for (const c of ['Staff', 'Formation']) if (b.dep[c]) b.dep[c] = Math.round(b.dep[c] * k);
+    b.net = RM.sum(Object.values(b.rev)) - RM.sum(Object.values(b.dep)); return b;
+  };
+
+  // ---------- Branchements de sauvegarde ----------
+  const ng = RM.newGame;
+  RM.newGame = (o) => { const W = ng(o); RM.bind(W); RM.initDivisions(W); return W; };
+  const mig = RM.migrate;
+  RM.migrate = (W) => { const r = mig(W); if (W.clubs) RM.initDivisions(W); return r; };
+})(globalThis.RM);
+
+</script>
+<script>
+// Palmarès, trophées individuels de fin de saison et prestige de l'entraîneur.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+
+  // ---------- Titres : poids dans le prestige de l'entraîneur ----------
+  RM.TITRES = {
+    top14: { t: 'Champion de France (Top 14)', p: 12, ico: 'Bouclier' },
+    cc: { t: 'Champions Cup', p: 12, ico: 'Coupe' },
+    chc: { t: 'Challenge Cup', p: 6, ico: 'Coupe' },
+    prod2: { t: 'Champion de Pro D2', p: 6, ico: 'Bouclier' },
+    bas: { t: 'Champion amateur', p: 3, ico: 'Bouclier' },
+    tournoi: { t: 'Tournoi des Six Nations', p: 10, ico: 'Trophée' },
+    grandchelem: { t: 'Grand Chelem', p: 6, ico: 'Trophée' },
+    cdm: { t: 'Coupe du monde', p: 22, ico: 'Trophée' },
+    coach: { t: 'Entraîneur de l\'année', p: 4, ico: 'Médaille' }
+  };
+
+  // ---------- Trophées individuels d'une ligue ----------
+  const score = (p) => p.st.noteSum / p.st.mj + Math.min(p.st.mj, 26) * 0.03 + RM.ovr(p) / 400;
+  const COMPO = { PG: 1, TA: 1, PD: 1, '2L': 2, '3L': 2, '3C': 1, DM: 1, DO: 1, CE: 2, AI: 2, AR: 1 };
+  const coachDe = (W, id) => id === W.my.club ? `${W.my.manager.prenom} ${W.my.manager.nom}` : (RM.club(W, id).coach || '—');
+  RM.calcAwards = (W, lg) => {
+    const div = lg === 'Top 14' ? 1 : lg === 'Pro D2' ? 2 : RM.divDe ? RM.divDe(lg) : 0;
+    const ps = Object.values(W.players).filter((p) => p.club && p.st && p.st.mj >= 8 && RM.club(W, p.club) && RM.club(W, p.club).div === div);
+    if (ps.length < 30) return null;
+    const pid = (p) => p ? { id: p.id, nom: RM.nm(p), club: p.club, poste: p.poste, v: 0 } : null;
+    const best = (arr, f) => { const x = arr.slice().sort((a, b) => f(b) - f(a))[0]; if (!x) return null; const o = pid(x); o.v = Math.round(f(x) * 100) / 100; o.note = Math.round(x.st.noteSum / x.st.mj * 100) / 100; o.mj = x.st.mj; return o; };
+    const reg = ps.filter((p) => p.st.mj >= 12);
+    const A = { lg, joueur: best(reg, score), revelation: best(reg.filter((p) => p.age <= 23), score), essais: best(ps, (p) => p.st.essais), points: best(ps, (p) => p.st.pts),
+      plaqueur: best(reg.filter((p) => RM.AVANTS.includes(p.poste)), (p) => (p.st.plaquages || 0) / p.st.mj), equipe: [] };
+    for (const [poste, n] of Object.entries(COMPO)) reg.filter((p) => p.poste === poste).sort((a, b) => score(b) - score(a)).slice(0, n).forEach((p) => A.equipe.push(pid(p)));
+    // entraîneur de l'année : le plus gros écart entre le rang attendu (force de l'effectif) et le rang final, avec un bonus au champion
+    const S = W.season, rang = (S.po[lg] && S.po[lg].rang) || RM.ranking(W, lg).map((t) => t.id);
+    if (rang.length) {
+      const attendu = rang.slice().sort((a, b) => RM.clubForce(W, b) - RM.clubForce(W, a));
+      const ch = S.po[lg] && S.po[lg].champion;
+      const c = rang.map((id, i) => [id, attendu.indexOf(id) - i + (id === ch ? 4 : 0) + (i === 0 ? 1 : 0)]).sort((a, b) => b[1] - a[1])[0];
+      A.coach = { club: c[0], nom: coachDe(W, c[0]), mien: c[0] === W.my.club };
+    }
+    return A;
+  };
+  const distinguer = (W, a, lib, saison, rep) => {
+    if (!a) return; const p = W.players[a.id]; if (!p) return;
+    (p.distinctions = p.distinctions || []).push({ s: saison, t: lib }); p.rep = clamp((p.rep || 40) + rep, 0, 99);
+  };
+
+  // ---------- Titres de mon club pendant la saison qui se termine ----------
+  RM.titresSaison = (W) => {
+    const S = W.season, me = W.my.club, out = [];
+    if (S.champion === me) out.push('top14');
+    if (S.championD2 === me) out.push('prod2');
+    if (S.euroRes && S.euroRes.cc === me) out.push('cc');
+    if (S.euroRes && S.euroRes.chc === me) out.push('chc');
+    for (const lg of RM.LIGUES) if (RM.isBas && RM.isBas(lg) && S.po[lg] && S.po[lg].champion === me) out.push('bas:' + lg);
+    return out;
+  };
+  RM.ajouterTitre = (W, k, saison, extra) => {
+    const m = W.my.manager, base = RM.TITRES[k.split(':')[0]];
+    const t = k.startsWith('bas:') ? 'Champion de ' + k.slice(4) : base.t;
+    (m.palmares = m.palmares || []).push(Object.assign({ s: saison, k: k.split(':')[0], t, club: RM.myClub(W).court }, extra || {}));
+    m.rep = clamp((m.rep || 50) + base.p / 2, 0, 100);
+  };
+  RM.prestigeCoach = (W) => {
+    const m = W.my.manager;
+    const t = RM.sum((m.palmares || []).map((x) => (RM.TITRES[x.k] || { p: 2 }).p));
+    const ans = (m.saisons || W.history.length || 0);
+    return clamp(Math.round(25 + t * 0.9 + Math.min(ans, 15) * 1.2 + (m.rep || 50) * 0.15), 0, 100);
+  };
+  RM.niveauPrestige = (v) => v >= 90 ? 'Légende' : v >= 75 ? 'Monument' : v >= 60 ? 'Référence' : v >= 45 ? 'Reconnu' : v >= 30 ? 'Prometteur' : 'Inconnu';
+
+  // ---------- Fin de saison ----------
+  const ns0 = RM.newSeason;
+  RM.newSeason = (W) => {
+    const S = W.season;
+    if (!S.fixtures || !S.fixtures.length || S.phase === 'preparation') return ns0(W);
+    const saison = S.year + '-' + (S.year + 1);
+    const ligues = ['Top 14', 'Pro D2'].concat(RM.LIGUES.filter((lg) => RM.isBas && RM.isBas(lg) && S.tables && S.tables[lg]));
+    const awards = {};
+    for (const lg of ligues) { const a = RM.calcAwards(W, lg); if (a) awards[lg] = a; }
+    const titres = RM.titresSaison(W);
+    ns0(W);
+    const h = W.history[W.history.length - 1]; if (h && h.saison === saison) { h.awards = awards; h.club = W.my.club; }
+    const m = W.my.manager; m.saisons = (m.saisons || 0) + 1;
+    for (const k of titres) RM.ajouterTitre(W, k, saison);
+    // distinctions des joueurs
+    const miens = [];
+    for (const [lg, a] of Object.entries(awards)) {
+      const L = (k) => `${k} (${lg})`;
+      distinguer(W, a.joueur, L('Meilleur joueur'), saison, 6); distinguer(W, a.revelation, L('Révélation de la saison'), saison, 4);
+      distinguer(W, a.essais, L('Meilleur marqueur d\'essais'), saison, 3); distinguer(W, a.points, L('Meilleur réalisateur'), saison, 2);
+      distinguer(W, a.plaqueur, L('Meilleur plaqueur'), saison, 2);
+      for (const x of a.equipe) distinguer(W, x, L('Équipe type'), saison, 1);
+      for (const k of ['joueur', 'revelation', 'essais', 'points', 'plaqueur']) if (a[k] && a[k].club === W.my.club) miens.push(`${{ joueur: 'Meilleur joueur', revelation: 'Révélation', essais: 'Meilleur marqueur d\'essais', points: 'Meilleur réalisateur', plaqueur: 'Meilleur plaqueur' }[k]} (${lg}) : ${a[k].nom}`);
+      const n = a.equipe.filter((x) => x.club === W.my.club).length; if (n) miens.push(`${n} joueur${n > 1 ? 's' : ''} dans l'équipe type de ${lg}`);
+      if (a.coach && a.coach.mien) { (m.distinctions = m.distinctions || []).push({ s: saison, t: 'Entraîneur de l\'année (' + lg + ')' }); (m.palmares = m.palmares || []).push({ s: saison, k: 'coach', t: 'Entraîneur de l\'année (' + lg + ')', club: RM.myClub(W).court }); m.rep = clamp(m.rep + 2, 0, 100); miens.push('Entraîneur de l\'année : toi !'); }
+    }
+    const a1 = awards['Top 14'];
+    if (a1 && a1.joueur) RM.news(W, 'Top 14', `Nuit du rugby : ${a1.joueur.nom} sacré meilleur joueur`, `Révélation : ${a1.revelation ? a1.revelation.nom : '—'}. Entraîneur de l'année : ${a1.coach ? a1.coach.nom : '—'}. Meilleur marqueur : ${a1.essais ? a1.essais.nom + ' (' + a1.essais.v + ' essais)' : '—'}.`, 'resultats');
+    RM.mail(W, 'Club', 'Direction de la communication', 'Nuit du rugby : le bilan du club', miens.length ? 'Nos lauréats cette saison :\n• ' + miens.join('\n• ') + '\n\nTout est dans l\'écran Palmarès.' : 'Aucun trophée individuel pour nous cette saison. Le palmarès complet est dans l\'écran Palmarès.', [], { ecran: 'palmares' });
+    m.prestige = RM.prestigeCoach(W);
+  };
+
+  // ---------- Réputation du coach : l'image ET le palmarès ----------
+  RM.cibleRepCoach = (W, image) => Math.round(image * 0.5 + RM.prestigeCoach(W) * 0.5);
+
+  // ---------- Armoire à trophées d'un club ----------
+  RM.armoire = (c) => {
+    const out = {};
+    for (const x of c.palmares || []) {
+      const s = String(x);
+      const k = /Champions Cup/.test(s) ? 'Champions Cup' : /Challenge Cup/.test(s) ? 'Challenge Cup' : /\((.+)\)/.test(s) ? s.match(/\((.+)\)/)[1] : 'Top 14';
+      (out[k] = out[k] || []).push(s.replace(/\s*\(.+\)/, '').replace(/^(Champions|Challenge) Cup\s*/, ''));
+    }
+    return out;
+  };
+
+  const ng = RM.newGame;
+  RM.newGame = (o) => { const W = ng(o); const m = W.my.manager; m.palmares = []; m.distinctions = []; m.saisons = 0; m.prestige = RM.prestigeCoach(W); return W; };
+  // ---------- Anciennes sauvegardes : reconstruire le palmarès du coach ----------
+  const mig = RM.migrate;
+  RM.migrate = (W) => {
+    const r = mig(W);
+    const m = W.my && W.my.manager;
+    if (m && !m.palmares) {
+      m.palmares = []; m.distinctions = m.distinctions || []; m.saisons = W.history.length;
+      for (const h of W.history) {
+        const me = h.club || W.my.club, add = (k) => m.palmares.push({ s: h.saison, k, t: RM.TITRES[k].t, club: RM.club(W, me) ? RM.club(W, me).court : '' });
+        if (h.champion === me) add('top14'); if (h.championD2 === me) add('prod2');
+        if (h.europe && h.europe.cc === me) add('cc'); if (h.europe && h.europe.chc === me) add('chc');
+      }
+      m.rep = Math.max(m.rep || 50, Math.min(95, 40 + RM.sum(m.palmares.map((x) => RM.TITRES[x.k].p)) * 0.6));
+      m.prestige = RM.prestigeCoach(W);
+    }
+    return r;
+  };
+})(globalThis.RM);
+
+</script>
+<script>
+// Carrière de l'entraîneur : salaire selon le prestige, primes de titres, placements, sélectionneur de l'équipe de France
+// (Tournoi, tests, Coupe du monde tous les 4 ans) et fondation de son propre club en Fédérale 3.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  const r1 = (x) => Math.round(x * 10) / 10;
+
+  // ================= ARGENT PERSONNEL =================
+  // salaire mensuel (k€) : il suit le prestige
+  const sc0 = RM.salaireCoach;
+  RM.salaireCoach = (W) => {
+    const base = sc0(W), pr = W.my.manager.prestige || RM.prestigeCoach(W);
+    return r1(base * (0.75 + pr / 160));
+  };
+  RM.PRIMES_TITRE = { top14: 250, cc: 200, chc: 80, prod2: 60, bas: 15, coach: 30, tournoi: 150, grandchelem: 100, cdm: 600 };
+  const at0 = RM.ajouterTitre;
+  RM.ajouterTitre = (W, k, saison, extra) => {
+    at0(W, k, saison, extra);
+    const pr = RM.PRIMES_TITRE[k.split(':')[0]] || 0, mg = W.my.manager;
+    if (pr) { mg.argent = r1(mg.argent + pr); (mg.primes = mg.primes || []).push({ s: saison, t: (mg.palmares[mg.palmares.length - 1] || {}).t || k, m: pr }); }
+    mg.prestige = RM.prestigeCoach(W);
+  };
+  // placements : prudent (livret), équilibré, dynamique (bourse)
+  RM.PLACEMENTS = { prudent: ['Livret sécurisé', 2.5, 0], equilibre: ['Placement équilibré', 5, 7], dynamique: ['Actions (bourse)', 8, 17] };
+  const P = (W) => { const m = W.my.manager; if (!m.placements) m.placements = { prudent: 0, equilibre: 0, dynamique: 0 }; return m.placements; };
+  RM.placer = (W, k, montant) => {
+    const m = W.my.manager; montant = Math.round(montant);
+    if (!RM.PLACEMENTS[k] || montant <= 0) return 'Montant invalide.';
+    if (m.argent < montant) return 'Tu n\'as pas assez d\'argent disponible.';
+    m.argent = r1(m.argent - montant); P(W)[k] = r1(P(W)[k] + montant);
+    return `${RM.fk(montant)} placés en « ${RM.PLACEMENTS[k][0]} ».`;
+  };
+  RM.retirer = (W, k, montant) => {
+    const m = W.my.manager, pl = P(W); montant = Math.min(Math.round(montant), Math.floor(pl[k] || 0));
+    if (montant <= 0) return 'Rien à retirer.';
+    pl[k] = r1(pl[k] - montant); m.argent = r1(m.argent + montant);
+    return `${RM.fk(montant)} retirés de « ${RM.PLACEMENTS[k][0]} ».`;
+  };
+  RM.patrimoine = (W) => r1(W.my.manager.argent + RM.sum(Object.values(P(W))));
+  const vm0 = RM.vieMois;
+  RM.vieMois = (W) => {
+    vm0(W);
+    const m = W.my.manager, pl = P(W); let gain = 0;
+    for (const [k, [, mu, sd]] of Object.entries(RM.PLACEMENTS)) {
+      if (!pl[k]) continue;
+      const r = mu / 1200 + (sd ? RM.gauss(sd / 100 / Math.sqrt(12)) : 0), g = pl[k] * r;
+      pl[k] = r1(Math.max(0, pl[k] + g)); gain += g;
+    }
+    m.gainsPlac = r1((m.gainsPlac || 0) + gain);
+    if (W.my.france) { m.argent = r1(m.argent + RM.SALAIRE_FRANCE); m.stress = clamp(m.stress + 1.5, 0, 100); m.energie = clamp(m.energie - 1, 0, 100); if (W.my.vie) W.my.vie.famille = clamp((W.my.vie.famille || 60) - 0.8, 0, 100); }
+    (m.patriHist = m.patriHist || []).push([W.date.slice(0, 7), RM.patrimoine(W)]); if (m.patriHist.length > 120) m.patriHist.shift();
+  };
+
+  // ================= ÉQUIPE DE FRANCE =================
+  RM.SALAIRE_FRANCE = 60;
+  const ANNEE_CDM = (y) => y % 4 === 3;
+  const sat = (y, m, n) => { let d = `${y}-${String(m).padStart(2, '0')}-01`; while (RM.dow(d) !== 5) d = RM.addDays(d, 1); return RM.addDays(d, 7 * (n - 1)); };
+  // Coupe du monde : septembre-octobre des années 2027, 2031, 2035… (16 nations, 4 poules, puis quarts, demies, finale)
+  const fi0 = RM.fenetresIntl;
+  RM.fenetresIntl = (y) => {
+    const L = fi0(y);
+    if (ANNEE_CDM(y)) {
+      const d = [sat(y, 9, 1), sat(y, 9, 2), sat(y, 9, 3), sat(y, 10, 1), sat(y, 10, 2), sat(y, 10, 4)];
+      L.unshift({ k: 'cdm', nom: 'Coupe du monde', debut: RM.addDays(d[0], -12), fin: RM.addDays(d[5], 1), dates: d, paires: cdmPaires });
+    }
+    return L;
+  };
+  const cdmPoules = (W) => {
+    const E = RM._intl.etat(W);
+    if (!E.cdm) {
+      const top = Object.keys(RM.NATIONS).sort((a, b) => RM.NATIONS[b] - RM.NATIONS[a]).slice(0, 16);
+      const pots = [0, 1, 2, 3].map((i) => top.slice(i * 4, i * 4 + 4)), dec = W.season.year % 4;
+      E.cdm = { poules: [0, 1, 2, 3].map((g) => pots.map((pot, i) => pot[(g + i * dec + i) % 4])), ko: [] };
+    }
+    return E.cdm;
+  };
+  RM.cdmTable = (W, g) => {
+    const E = RM._intl.etat(W), C = cdmPoules(W), eq = C.poules[g];
+    const T = Object.fromEntries(eq.map((n) => [n, { n, j: 0, v: 0, d: 0, pp: 0, pc: 0, pts: 0 }]));
+    for (const r of E.res.filter((x) => x.k === 'cdm' && T[x.h] && T[x.a] && !x.ko)) for (const [n, pp, pc] of [[r.h, r.sh, r.sa], [r.a, r.sa, r.sh]]) { const t = T[n]; t.j++; t.pp += pp; t.pc += pc; if (pp > pc) { t.v++; t.pts += 4; } else if (pp === pc) t.pts += 2; else { t.d++; if (pc - pp <= 7) t.pts++; } }
+    return Object.values(T).sort((a, b) => b.pts - a.pts || (b.pp - b.pc) - (a.pp - a.pc));
+  };
+  const vainq = (r) => r.sh > r.sa ? r.h : r.a;
+  function cdmPaires(W, r) {
+    const C = cdmPoules(W), E = RM._intl.etat(W);
+    if (r <= 2) { const R = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]][r]; return C.poules.flatMap((eq) => R.map(([i, j]) => [eq[i], eq[j]])); }
+    const ko = E.res.filter((x) => x.k === 'cdm' && x.ko);
+    if (r === 3) { const T = [0, 1, 2, 3].map((g) => RM.cdmTable(W, g)); return [[T[0][0].n, T[1][1].n], [T[1][0].n, T[0][1].n], [T[2][0].n, T[3][1].n], [T[3][0].n, T[2][1].n]]; }
+    if (r === 4) { const q = ko.filter((x) => x.tour === 3).map(vainq); return q.length === 4 ? [[q[0], q[2]], [q[1], q[3]]] : []; }
+    const s = ko.filter((x) => x.tour === 4).map(vainq); return s.length === 2 ? [[s[0], s[1]]] : [];
+  }
+  RM.TOURS_CDM = ['Poule, 1re journée', 'Poule, 2e journée', 'Poule, 3e journée', 'Quart de finale', 'Demi-finale', 'Finale'];
+
+  // liste de la France choisie par le sélectionneur (moi)
+  RM.groupeFrance = (W, F, pool, auto) => {
+    const fr = W.my.france; if (!fr) return auto;
+    const ok = (fr.groupe || []).map((id) => W.players[id]).filter((p) => p && pool.includes(p));
+    if (ok.length >= 23) return ok.slice(0, F.k === 'cdm' ? 33 : 36);
+    // pas de liste : le staff fédéral complète avec les meilleurs disponibles
+    const out = ok.slice(); for (const p of auto) if (!out.includes(p)) out.push(p);
+    fr.groupe = out.map((p) => p.id);
+    RM.mail(W, 'Équipe de France', 'Staff fédéral', 'Liste complétée par le staff', `Tu n'avais pas annoncé de liste complète pour « ${F.nom} ». Le staff l'a complétée avec les meilleurs joueurs disponibles. Tu peux encore choisir ton XV avant chaque match.`, [['Équipe de France', 'go:carriere']], { k: 'france' });
+    return out;
+  };
+  const XVQ = { PG: 1, TA: 1, PD: 1, '2L': 2, '3L': 2, '3C': 1, DM: 1, DO: 1, CE: 2, AI: 2, AR: 1 };
+  RM.xvFrance = (W, groupe) => {
+    const fr = W.my.france; if (!fr) return null;
+    const dispo = groupe.filter((p) => p && !p.blessure), val = RM._intl.valeur;
+    const xv = (fr.xv || []).map((id) => W.players[id]).filter((p) => p && dispo.includes(p)).slice(0, 15);
+    for (const [poste, q] of Object.entries(XVQ)) { const have = xv.filter((p) => p.poste === poste).length; if (have < q && xv.length < 15) xv.push(...dispo.filter((p) => p.poste === poste && !xv.includes(p)).sort((a, b) => val(b) - val(a)).slice(0, Math.min(q - have, 15 - xv.length))); }
+    const banc = (fr.banc || []).map((id) => W.players[id]).filter((p) => p && dispo.includes(p) && !xv.includes(p)).slice(0, 8);
+    for (const p of dispo.filter((x) => !xv.includes(x) && !banc.includes(x)).sort((a, b) => val(b) - val(a))) if (banc.length < 8) banc.push(p);
+    return { xv, banc };
+  };
+  // détail de la force de la France quand je la dirige
+  RM.analyseFrance = (W, groupe) => {
+    const c = RM.xvFrance(W, groupe); if (!c || c.xv.length < 12) return null;
+    const ov = c.xv.map(RM.ovr), av = c.xv.filter((p) => RM.AVANTS.includes(p.poste)).map(RM.ovr), ar = c.xv.filter((p) => !RM.AVANTS.includes(p.poste)).map(RM.ovr);
+    const ecart = RM.avg(av) - RM.avg(ar), plan = W.my.france.plan || 'Conquête';
+    const adeq = clamp(['Conquête', 'Bunker'].includes(plan) ? ecart * 0.12 : ['Au large', 'Mouvement'].includes(plan) ? -ecart * 0.12 : ((RM.ovr(c.xv.find((p) => p.poste === 'DO') || c.xv[0]) - 80) * 0.06), -1.5, 1.5);
+    const clubs = {}; for (const p of c.xv) clubs[p.club] = (clubs[p.club] || 0) + 1;
+    const coh = Math.min(1.2, RM.sum(Object.values(clubs).map((n) => n * (n - 1) / 2)) * 0.08);
+    const exp = Math.min(1, RM.avg(c.xv.map((p) => p.caps || 0)) / 40);
+    const coach = clamp((RM.prestigeCoach(W) - 60) / 20, -1, 2);
+    return { niveau: RM.avg(ov), adeq: r1(adeq), coh: r1(coh), exp: r1(exp), coach: r1(coach), total: r1(adeq + coh + exp + coach), xv: c.xv, banc: c.banc };
+  };
+  RM.ajustForce = (W, nat, f) => {
+    if (nat !== 'France' || !W.my.france) return f;
+    const E = RM._intl.etat(W), groupe = (E.appel.France || []).map((id) => W.players[id]).filter(Boolean);
+    const a = RM.analyseFrance(W, groupe); if (!a) return f;
+    return RM.NATIONS.France * 0.55 + a.niveau * 0.45 + a.total;
+  };
+  RM.apresMatchIntl = (W, F, res) => {
+    if (F.k === 'cdm') {
+      const r = F.dates.indexOf(W.date); res.tour = r; res.ko = r >= 3;
+      if (res.ko && res.sh === res.sa) { if (RM.NATIONS[res.h] + RM.R() * 10 >= RM.NATIONS[res.a] + RM.R() * 10) res.sh += 3; else res.sa += 3; res.prol = true; }
+      if (r === 5) {
+        const w = vainq(res);
+        RM.news(W, 'Coupe du monde', `${w} champion du monde !`, `Finale : ${res.h} ${res.sh}-${res.sa} ${res.a}${res.prol ? ' (après prolongation)' : ''}.`, 'monde');
+        if (w === 'France' && W.my.france) RM.ajouterTitre(W, 'cdm', W.season.year + '', { club: 'France' });
+      }
+    }
+    if (!W.my.france || (res.h !== 'France' && res.a !== 'France')) return;
+    const fr = W.my.france, dom = res.h === 'France', pour = dom ? res.sh : res.sa, contre = dom ? res.sa : res.sh, adv = dom ? res.a : res.h;
+    const issue = pour > contre ? 'v' : pour === contre ? 'n' : 'd';
+    fr.bilan = fr.bilan || { v: 0, n: 0, d: 0 }; fr.bilan[issue]++;
+    (fr.hist = fr.hist || []).push({ date: W.date, comp: F.nom + (res.tour !== undefined ? ' · ' + RM.TOURS_CDM[res.tour] : ''), adv, dom, pour, contre }); if (fr.hist.length > 60) fr.hist.shift();
+    const m = W.my.manager; m.rep = clamp(m.rep + (issue === 'v' ? 0.4 : issue === 'd' ? -0.5 : 0), 0, 100);
+    const notes = Object.entries(res.notes || {}).map(([id, n]) => [W.players[id], n]).filter(([p]) => p && p.nat === 'France').sort((a, b) => b[1] - a[1]);
+    const top = notes.slice(0, 3).map(([p, n]) => `${RM.nm(p)} (${n})`).join(', '), bas = notes.slice(-2).map(([p, n]) => `${RM.nm(p)} (${n})`).join(', ');
+    RM.mail(W, 'Équipe de France', 'Staff fédéral', `${issue === 'v' ? 'Victoire' : issue === 'n' ? 'Match nul' : 'Défaite'} contre ${adv} (${pour}-${contre})`,
+      `${F.nom}${res.tour !== undefined ? ' · ' + RM.TOURS_CDM[res.tour] : ''}, ${dom ? 'à domicile' : 'à l\'extérieur'}.<br>Les meilleurs : ${top || '—'}.<br>En difficulté : ${bas || '—'}.<br><br>Bilan sous ton mandat : ${fr.bilan.v} V · ${fr.bilan.n} N · ${fr.bilan.d} D.`, [['Équipe de France', 'go:carriere']], { k: 'france' });
+  };
+  // fin de fenêtre : Tournoi gagné, Grand Chelem, fin de contrat après la Coupe du monde
+  const ds0 = RM.dayStart;
+  RM.dayStart = (W) => {
+    ds0(W);
+    const fr = W.my.france; if (!fr) return;
+    for (const F of RM.fenetresIntl(W.season.year)) {
+      if (W.date === RM.addDays(F.debut, -10)) RM.mail(W, 'Équipe de France', 'Staff fédéral', `${F.nom} : annonce ta liste`, `La liste pour « ${F.nom} » doit être prête le ${RM.fdate(F.debut)}. Choisis 23 à ${F.k === 'cdm' ? 33 : 36} joueurs, puis ton XV et ton plan de jeu.`, [['Choisir ma liste', 'go:carriere']], { k: 'france' });
+      if (W.date === F.fin && F.k === '6n') {
+        const E = RM._intl.etat(W); if (!E.table) continue;
+        const cl = Object.entries(E.table.rows).sort((a, b) => b[1].pts - a[1].pts || (b[1].pp - b[1].pc) - (a[1].pp - a[1].pc));
+        if (cl[0][0] === 'France') { const s = String(W.season.year + 1); RM.ajouterTitre(W, 'tournoi', s, { club: 'France' }); if (cl[0][1].v === 5) RM.ajouterTitre(W, 'grandchelem', s, { club: 'France' }); }
+      }
+      if (W.date === F.fin && F.k === 'cdm') {
+        const E = RM._intl.etat(W), fin = E.res.filter((x) => x.k === 'cdm' && (x.h === 'France' || x.a === 'France')).pop();
+        const loin = fin ? fin.tour : 0, gagne = fin && fin.tour === 5 && vainq(fin) === 'France';
+        fr.fin = W.season.year;
+        RM.mail(W, 'Équipe de France', 'Le président de la fédération', gagne ? 'Champions du monde. Merci.' : 'Fin du cycle', gagne ? 'Tu as offert à la France son premier titre mondial. Ton contrat arrive à son terme : la fédération veut te garder pour un nouveau cycle de quatre ans.' : `Le parcours s'arrête au stade : ${RM.TOURS_CDM[loin] || 'poules'}. ${loin >= 4 ? 'Le bilan est bon : nous te proposons de prolonger.' : 'Ton contrat s\'arrête là.'}`,
+          gagne || loin >= 4 ? [['Prolonger quatre ans', 'france_ok:2'], ['Arrêter', 'france_stop']] : [], { k: 'carriere' });
+        if (!(gagne || loin >= 4)) { W.my.franceFin = W.season.year; W.my.france = null; }
+      }
+    }
+  };
+  // proposition du poste
+  RM.offreFrance = (W) => {
+    if (W.my.france || (W.my.franceRefus && W.season.year - W.my.franceRefus < 2) || (W.my.franceFin && W.season.year - W.my.franceFin < 4)) return;
+    const pr = RM.prestigeCoach(W); if (pr < 70 || RM.myDiv(W) > 2) return;
+    if (W.inbox.some((m) => m.k === 'carriere' && !m.fait && m.actions.some((a) => a[1].startsWith('france_ok')))) return;
+    RM.mail(W, 'Carrière', 'Le président de la fédération', 'La France te veut comme sélectionneur', `Ton palmarès parle pour toi (prestige ${pr}/100). La fédération te propose de diriger l'équipe de France jusqu'à la prochaine Coupe du monde, en plus de ton club.<br><br>Tu choisiras la liste et le XV, ton plan de jeu, pour les tests de novembre, le Tournoi et la Coupe du monde. Salaire : ${RM.fk(RM.SALAIRE_FRANCE)} par mois. Attention : double casquette = plus de stress et moins de temps pour ta famille.`,
+      [['Accepter', 'france_ok:1'], ['Refuser', 'france_non']], { k: 'carriere' });
+  };
+  RM.accepterFrance = (W) => {
+    const y = W.season.year, fin = y + ((3 - y % 4) + 4) % 4 + (ANNEE_CDM(y) && W.date > sat(y, 10, 4) ? 4 : 0);
+    W.my.france = { depuis: y, fin, plan: 'Conquête', groupe: [], xv: [], banc: [], hist: [], bilan: { v: 0, n: 0, d: 0 } };
+    W.my.manager.rep = clamp(W.my.manager.rep + 3, 0, 100);
+    RM.news(W, 'Équipe de France', `${W.my.manager.prenom} ${W.my.manager.nom} nommé sélectionneur`, `Il gardera aussi la direction de ${RM.myClub(W).nom}. Contrat jusqu'à la Coupe du monde ${fin}.`, 'monde');
+    return `Tu es le nouveau sélectionneur de l'équipe de France, jusqu'à la Coupe du monde ${fin}. Choisis ta première liste dans « Ma carrière ».`;
+  };
+  const act0 = RM.act;
+  RM.act = (W, mailId, idx) => {
+    const m = W.inbox.find((x) => x.id === mailId);
+    if (m && !m.fait && m.actions[idx]) {
+      const [k] = m.actions[idx][1].split(':');
+      if (k === 'france_ok') { m.fait = true; if (W.my.france) { W.my.france.fin += 4; m.reponse = `Prolongé jusqu'à la Coupe du monde ${W.my.france.fin}.`; } else m.reponse = RM.accepterFrance(W); return { msg: m.reponse }; }
+      if (k === 'france_non') { m.fait = true; W.my.franceRefus = W.season.year; m.reponse = 'Tu restes concentré sur ton club. La fédération reviendra peut-être.'; return { msg: m.reponse }; }
+      if (k === 'france_stop') { m.fait = true; W.my.france = null; W.my.franceFin = W.season.year; m.reponse = 'Tu quittes l\'équipe de France sur ce cycle.'; return { msg: m.reponse }; }
+      if (k === 'ancien') { m.fait = true; m.reponse = RM.inviter(W, +m.actions[idx][1].split(':')[1]); return { msg: m.reponse }; }
+    }
+    return act0(W, mailId, idx);
+  };
+  // l'assistant ne répond jamais à ta place à une offre de carrière
+  const ra0 = RM.reponseAuto;
+  RM.reponseAuto = (W, m) => m && m.k === 'carriere' ? null : ra0(W, m);
+
+  // ================= FONDER MON CLUB =================
+  RM.FONDATION_MIN = 300;
+  RM.peutFonder = (W) => {
+    if (W.my.proprio === W.my.club) return 'Tu diriges déjà ton propre club.';
+    if (RM.patrimoine(W) < RM.FONDATION_MIN) return `Il faut au moins ${RM.fk(RM.FONDATION_MIN)} de patrimoine pour fonder un club.`;
+    return null;
+  };
+  // le projet est annoncé maintenant et prend effet au 1er juillet (début de saison)
+  RM.projeterClub = (W, o) => {
+    const e = RM.peutFonder(W); if (e) return e;
+    const apport = Math.round(+o.apport || 0);
+    if (apport < 100) return 'Apport minimum : 100 k€.';
+    if (apport > W.my.manager.argent) return 'Apport trop élevé : retire d\'abord de l\'argent de tes placements.';
+    if (!o.nom || o.nom.trim().length < 3) return 'Donne un nom à ton club.';
+    W.my.projet = { nom: o.nom.trim().slice(0, 40), ville: (o.ville || o.nom).trim().slice(0, 30), col: o.col || '#0f766e', col2: o.col2 || '#ffffff', apport };
+    return `Projet enregistré : « ${W.my.projet.nom} » démarrera en Fédérale 3 au début de la prochaine saison, avec ${RM.fk(apport)} de ta poche. Tu quitteras alors ${RM.myClub(W).nom}.`;
+  };
+  RM.annulerProjet = (W) => { W.my.projet = null; return 'Projet annulé.'; };
+  const STADE_PETIT = () => ({
+    tribunes: [
+      { k: 'ouest', nom: 'Tribune principale (ouest)', places: 450, etages: 1, confort: 1, toit: true },
+      { k: 'est', nom: 'Main courante (est)', places: 250, etages: 1, confort: 1, toit: false },
+      { k: 'nord', nom: 'Talus nord', places: 150, etages: 1, confort: 1, toit: false },
+      { k: 'sud', nom: 'Talus sud', places: 150, etages: 1, confort: 1, toit: false }
+    ], loges: 0, vip: 20, presse: 10, eclairage: 1, ecran: 0, fanzone: 0, securite: 1, pmr: 1, travaux: []
+  });
+  RM.fonderClub = (W, o) => {
+    const old = RM.myClub(W), M = W.my, d = 6, y = W.season.year;
+    // un club de Fédérale 3 disparaît (fusion) pour laisser la place
+    const L = W.clubs.filter((c) => c.div === d).sort((a, b) => a.force - b.force); if (L.length >= RM.TAILLE_BAS) L[0].div = 7;
+    const c = RM.addClubBas(W, d, o.nom);
+    Object.assign(c, { col: o.col, col2: o.col2, ville: o.ville, stade: 'Stade ' + o.ville, capacite: 1000, force: 30, rep: 8, plan: 'Conquête', coach: `${M.manager.prenom} ${M.manager.nom}`, proprio: true, fonde: y });
+    c.court = RM.courtDe(o.nom);
+    RM.equipBas(W, c);
+    // l'ancien club passe sous la direction d'un autre entraîneur
+    old.coach = RM.pick(RM.PRENOMS) + ' ' + RM.pick(RM.NOMS); old.plan = old.plan || 'Conquête';
+    const garde = { manager: M.manager, vie: M.vie, france: M.france, conf: M.conf, know: M.know, franceRefus: M.franceRefus, franceFin: M.franceFin, delegue: M.delegue };
+    const preset = RugbyEngine.PRESETS['Conquête'];
+    W.my = Object.assign({}, {
+      club: c.id, proprio: c.id, ancienClub: old.id, ancienCourt: old.court,
+      plan: Object.assign({}, preset), planNom: 'Conquête', planRef: Object.assign({}, preset), jiffAuto: true, lineup: null, cohesion: 55, maitrise: 40,
+      week: [['Récupération', 'Repos'], ['Physique', 'Technique'], ['Repos', 'Repos'], ['Défense', 'Plan de jeu'], ['Mise en place', 'Repos'], ['Match', 'Match'], ['Repos', 'Repos']],
+      intens: 'normale', prepAdv: true,
+      staff: RM.STAFF_ROLES.map(([k]) => RM.makeStaff(W, k, 4 + RM.gauss(1.5))),
+      scouts: [{ id: ++W.ids.s, nom: RM.pick(RM.PRENOMS) + ' ' + RM.pick(RM.NOMS), niv: RM.rnd(5, 9), region: 'France', mission: null, salaire: 8 }],
+      infra: Object.fromEntries(RM.INFRA.map(([k]) => [k, { lvl: 1, chantier: null }])),
+      stade: STADE_PETIT(),
+      billets: { populaire: 6, laterale: 8, centrale: 10, premium: 15, vip: 40, loge: 300, abo: 60, reduits: 4 },
+      abonnes: 0, fans: 18, satisf: 70,
+      groupes: [{ nom: 'Les Copains d\'abord', type: 'Ultras', membres: 40, humeur: 80 }, { nom: 'Les Anciens du village', type: 'Historiques', membres: 60, humeur: 75 }, { nom: 'École de rugby', type: 'Familles', membres: 150, humeur: 80 }, { nom: 'Commerçants du coin', type: 'Partenaires', membres: 25, humeur: 70 }],
+      sponsors: [], cash: o.apport, mois: [], board: { confiance: 95, objectif: null, patience: 90 },
+      shortlist: [], missions: [], rapports: [], nego: [], jokers: 0, jiffHist: [], lastMatch: null,
+      rel: [], alerts: {}, mc: RM.newMonth(), affluences: [], coutsMedicaux: 0, aboVendus: false, prepAdvDone: false, lastFill: 0.8,
+      apports: [{ date: W.date, m: o.apport }], skipMois: W.date.slice(8) === '01'
+    }, garde);
+    W.my.manager.argent = r1(W.my.manager.argent - o.apport);
+    const pot = RM.potPartenaires(W);
+    RM.SPONSOR_TYPES.forEach(([type, part], i) => W.my.sponsors.push({ nom: ['Boulangerie du centre', 'Garage Moderne', 'Crédit local', 'Brasserie des Sports', 'Pharmacie de la Place', 'Bâtiment & Fils', 'Coopérative agricole', 'Auto-école'][i % 8], type, montant: Math.max(2, Math.round(pot * part)), fin: y + RM.rnd(1, 2), satisf: 75, events: 1 }));
+    for (let i = 0; i < 8; i++) { const yth = RM.makeYouth(W, c.id, RM.rnd(16, 19), -6); W.players[yth.id] = yth; }
+    for (const p of RM.squad(W, c.id)) W.my.know[p.id] = 100;
+    RM.relationsInit(W); RM.mediaInit(W);
+    W.my.manager.fonde = (W.my.manager.fonde || []).concat([{ s: y, club: c.id, nom: c.nom }]);
+    // mes enfants au centre de formation de l'ancien club me suivent
+    const suivent = [];
+    for (const k of (W.my.vie && W.my.vie.enfants) || []) { const p = k.yid && W.players[k.yid]; if (p && p.jeune && p.club === old.id) { p.club = c.id; suivent.push(k.prenom); } }
+    return { club: c, suivent };
+  };
+  const ns0 = RM.newSeason;
+  RM.newSeason = (W) => {
+    const S = W.season, avant = S.year;
+    ns0(W);
+    if (W.season.year === avant) return;
+    if (W.my.projet) {
+      const o = W.my.projet; W.my.projet = null;
+      const r = RM.fonderClub(W, o);
+      RM.migrate(W);
+      RM.buildSeason(W); RM.setObjective(W);
+      RM.mail(W, 'Président', 'Toi-même', `${r.club.nom} est né !`, `Le club démarre en Fédérale 3 avec ${RM.fk(o.apport)} de ta poche, un petit stade de 1 000 places et un effectif de copains et d'amateurs. Objectif : ${W.my.board.objectif.toLowerCase()}.${r.suivent.length ? '<br><br>' + r.suivent.join(' et ') + ' te suivent au centre de formation.' : ''}<br><br>Tes anciens joueurs peuvent te rejoindre : va dans « Ma carrière » → « Mon club ».`, [['Inviter mes anciens joueurs', 'go:carriere']], { k: 'carriere' });
+      RM.news(W, 'Fédérale 3', `${W.my.manager.prenom} ${W.my.manager.nom} fonde son club`, `L'ancien entraîneur de ${RM.club(W, W.my.ancienClub).nom} lance ${r.club.nom}, en Fédérale 3.`, 'clubs');
+    }
+    RM.offreFrance(W);
+  };
+  // injecter son argent dans son propre club
+  RM.injecter = (W, montant) => {
+    if (W.my.proprio !== W.my.club) return 'Tu ne peux investir ton argent que dans ton propre club.';
+    montant = Math.round(montant); const m = W.my.manager;
+    if (montant <= 0 || montant > m.argent) return 'Montant impossible : vérifie ton argent disponible (retire de tes placements si besoin).';
+    m.argent = r1(m.argent - montant); W.my.cash += montant; (W.my.apports = W.my.apports || []).push({ date: W.date, m: montant });
+    return `${RM.fk(montant)} injectés dans les caisses du club.`;
+  };
+  // ---------- Anciens joueurs ----------
+  RM.anciens = (W) => {
+    const cour = new Set([W.my.ancienCourt, W.my.ancienClub && RM.club(W, W.my.ancienClub).court].filter(Boolean));
+    const out = [];
+    for (const p of Object.values(W.players)) {
+      if (p.retraite || p.club === W.my.club || p.jeune && p.club !== W.my.ancienClub) continue;
+      const kid = ((W.my.vie && W.my.vie.enfants) || []).find((k) => k.yid === p.id);
+      const avecMoi = (p.carriere || []).filter((x) => cour.has(x.club.replace(' (prêt)', ''))).reduce((s, x) => s + x.mj, 0) + (p.club === W.my.ancienClub ? (p.st.mj || 0) + 10 : 0);
+      if (!avecMoi && !kid) continue;
+      out.push({ p, kid: !!kid, mj: avecMoi, ...RM.chancesAncien(W, p, avecMoi, !!kid) });
+    }
+    return out.sort((a, b) => b.kid - a.kid || b.ch - a.ch || RM.ovr(b.p) - RM.ovr(a.p));
+  };
+  RM.chancesAncien = (W, p, mj, kid) => {
+    const d = RM.myDiv(W), clubDiv = p.club ? RM.club(W, p.club).div : 8;
+    let ch = kid ? 0.85 : clamp(0.12 + Math.max(0, p.age - 29) * 0.07 + Math.min(mj, 80) / 400 + (p.club ? 0 : 0.25) + (clubDiv >= d ? 0.2 : 0) - Math.max(0, RM.ovr(p) - 62) * 0.012 - (d - Math.min(clubDiv, 6)) * 0.04, 0.03, 0.9);
+    if (p.club && p.contrat && p.contrat.fin > W.season.year + 1 && !kid) ch *= 0.5;
+    const sal = Math.max(2, Math.round(RM.demandeSalaire(W, p) * (kid ? 0.4 : 0.8)));
+    return { ch: Math.round(ch * 100) / 100, sal };
+  };
+  RM.inviter = (W, pid) => {
+    const p = W.players[pid]; if (!p) return 'Joueur introuvable.';
+    if (p.invite === W.season.year) return `${RM.nm(p)} a déjà répondu cette saison.`;
+    const a = RM.anciens(W).find((x) => x.p.id === pid); if (!a) return `${RM.nm(p)} n'a pas joué avec toi.`;
+    p.invite = W.season.year;
+    if (!RM.chance(a.ch)) return `${RM.nm(p)} décline : « Merci coach, mais ce n'est pas le moment pour moi. »`;
+    const fin = W.season.year + 2;
+    if (p.jeune && a.kid) { p.club = W.my.club; W.my.know[p.id] = 100; return `${RM.nm(p)} rejoint ton centre de formation.`; }
+    RM.transfer(W, p, W.my.club, { fin, salaire: a.sal, prime: 0, debut: W.season.year }, RM.ovr(p) >= 50 ? 'Cadre' : 'Titulaire');
+    p.moral = clamp(p.moral + 10, 0, 100);
+    RM.news(W, RM.myClub(W).nom, `${RM.nm(p)} rejoint ${RM.myClub(W).nom}`, `L'ancien joueur de ${W.my.manager.prenom} ${W.my.manager.nom} signe pour ${RM.fk(a.sal)} par an.`, 'transferts');
+    return `${RM.nm(p)} accepte et signe jusqu'en ${fin} pour ${RM.fk(a.sal)} par an !`;
+  };
+
+  // ================= NOUVELLE PARTIE « FONDER MON CLUB » =================
+  const ng = RM.newGame;
+  RM.newGame = (o) => {
+    const W = ng(o);
+    if (o && o.fonder) {
+      RM.bind(W);
+      const f = o.fonder; W.my.manager.argent = Math.round(f.fortune || 3000); W.my.manager.rep = 45;
+      const r = RM.fonderClub(W, { nom: f.nom || 'Racing Club de mon village', ville: f.ville || 'Mon village', col: f.col || '#0f766e', col2: f.col2 || '#ffffff', apport: Math.min(W.my.manager.argent, Math.round(f.apport || 500)) });
+      W.inbox = []; W.news = [];
+      RM.migrate(W); RM.buildSeason(W); RM.setObjective(W);
+      RM.mail(W, 'Président', 'Toi-même', `Bienvenue à ${r.club.nom}`, `Tout part de zéro : Fédérale 3, ${RM.fk(W.my.cash)} en caisse, un stade de 1 000 places. Il te reste ${RM.fk(W.my.manager.argent)} sur ton compte perso, à injecter quand tu veux (Ma carrière → Mon club). Objectif : la montée. Et un jour, le Top 14.`, [['Ma carrière', 'go:carriere']], { k: 'carriere' });
+    }
+    return W;
+  };
+  const mig = RM.migrate;
+  RM.migrate = (W) => { const r = mig(W); if (W.my && W.my.manager && W.my.manager.prestige == null) W.my.manager.prestige = RM.prestigeCoach(W); return r; };
+})(globalThis.RM);
+
+</script>
+<script>
+// Stade bloc par bloc : angles entre les tribunes, loges dans la tribune de ton choix, tribunes debout,
+// quatrième étage, et toit intégral (stade fermé).
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  // les quatre angles : nord-ouest, nord-est, sud-ouest, sud-est (tribunes voisines)
+  RM.COINS = { no: ['Angle nord-ouest', 'nord', 'ouest'], ne: ['Angle nord-est', 'nord', 'est'], so: ['Angle sud-ouest', 'sud', 'ouest'], se: ['Angle sud-est', 'sud', 'est'] };
+  RM.PLACES_COIN = 700;
+  const S0 = (W) => { const S = W.my.stade; if (!S.coins) S.coins = { no: { etages: 0 }, ne: { etages: 0 }, so: { etages: 0 }, se: { etages: 0 } }; for (const t of S.tribunes) if (t.loges == null) t.loges = t.k === 'ouest' ? S.loges : 0; return S; };
+  RM.stadeInit = S0;
+  const tri = (W, k) => W.my.stade.tribunes.find((t) => t.k === k);
+  RM.coinMax = (W, ck) => { const [, a, b] = RM.COINS[ck]; return Math.min(3, tri(W, a).etages, tri(W, b).etages); };
+  RM.stadeFermable = (W) => { const S = S0(W); return S.tribunes.every((t) => t.toit) && Object.values(S.coins).every((c) => c.etages > 0); };
+
+  const cap0 = RM.capacite;
+  RM.capacite = (W) => { const S = S0(W); return cap0(W) + RM.sum(Object.values(S.coins).map((c) => c.etages * RM.PLACES_COIN)); };
+  // ambiance : un stade fermé et des angles construits poussent l'équipe qui reçoit
+  RM.bonusStade = (W) => { const S = S0(W); return (S.ferme ? 0.05 : 0) + Object.values(S.coins).filter((c) => c.etages).length * 0.008 + S.tribunes.filter((t) => t.debout).length * 0.01; };
+
+  const NOUVEAUX = [
+    ['coin', 'Construire cet angle', 'coin', (W, ck) => ({ cout: 1500, jours: 200, txt: `+${RM.PLACES_COIN} places, le stade se referme` })],
+    ['coinEtage', 'Monter cet angle d\'un étage', 'coin', (W, ck) => ({ cout: 1300, jours: 200, txt: `+${RM.PLACES_COIN} places` })],
+    ['etage4', 'Ajouter un 4e étage (méga-tribune)', 'tribune', (W, t) => ({ cout: Math.round(t.places * 0.6 / 10) * 10 + 4000, jours: 330, txt: `+${Math.round(t.places * 0.3)} places` })],
+    ['logesT', 'Construire 10 loges dans cette tribune', 'tribune', () => ({ cout: 1400, jours: 150, txt: '+10 loges (hospitalités)' })],
+    ['debout', 'Transformer en tribune debout (populaire)', 'tribune', (W, t) => ({ cout: Math.round(250 + t.places * 0.02), jours: 60, txt: `+${Math.round(t.places * 0.25)} places, ambiance (+), confort (−)` })],
+    ['assis', 'Remettre des sièges', 'tribune', (W, t) => ({ cout: Math.round(150 + t.places * 0.06), jours: 60, txt: `−${Math.round(t.places * 0.2)} places, confort (+)` })],
+    ['toitTotal', 'Fermer le stade (toit intégral)', null, (W) => ({ cout: Math.round(6000 + RM.capacite(W) * 0.15), jours: 365, txt: 'Stade fermé : ambiance (++), concerts et salons toute l\'année' })]
+  ];
+  for (const P of NOUVEAUX) if (!RM.STADE_PROJETS.some((x) => x[0] === P[0])) RM.STADE_PROJETS.push(P);
+  const devis0 = RM.devis;
+  RM.devis = (W, k, tk) => { S0(W); const P = RM.STADE_PROJETS.find((x) => x[0] === k); if (P && P[2] === 'coin') return P[3](W, tk); return devis0(W, k, tk); };
+
+  const NOMS = new Set(NOUVEAUX.map((p) => p[0]));
+  const start0 = RM.startStadeWork;
+  RM.startStadeWork = (W, k, tk) => {
+    if (!NOMS.has(k)) return start0(W, k, tk);
+    const S = S0(W), P = RM.STADE_PROJETS.find((x) => x[0] === k);
+    if (P[2] && S.travaux.some((w) => w.tribune === tk)) return 'Ce bloc est déjà en travaux.';
+    if (k === 'toitTotal' && S.travaux.some((w) => w.k === 'toitTotal')) return 'Le toit est déjà en construction.';
+    const t = P[2] === 'tribune' ? tri(W, tk) : null, c = P[2] === 'coin' ? S.coins[tk] : null;
+    if (k === 'coin' && c.etages) return 'Cet angle est déjà construit.';
+    if (k === 'coinEtage' && (!c.etages || c.etages >= RM.coinMax(W, tk))) return 'Monte d\'abord les deux tribunes voisines : un angle ne peut pas dépasser leur hauteur.';
+    if (k === 'etage4' && t.etages !== 3) return 'Il faut déjà trois étages.';
+    if (k === 'debout' && (t.debout || t.k === 'ouest')) return t.k === 'ouest' ? 'La tribune d\'honneur reste assise.' : 'Déjà une tribune debout.';
+    if (k === 'assis' && !t.debout) return 'Cette tribune a déjà des sièges.';
+    if (k === 'toitTotal' && (S.ferme || !RM.stadeFermable(W))) return S.ferme ? 'Le stade est déjà fermé.' : 'Pour fermer le stade, il faut d\'abord couvrir les quatre tribunes et construire les quatre angles.';
+    const d = RM.devis(W, k, tk);
+    if (W.my.cash < d.cout * 0.4) return `Trésorerie insuffisante (au moins ${RM.fk(d.cout * 0.4)} nécessaires).`;
+    if (d.cout > 2000 && W.my.board.confiance < 50 && W.my.proprio !== W.my.club) return 'Le président refuse un investissement aussi lourd tant que sa confiance est sous 50.';
+    W.my.cash -= d.cout; W.my.mc.travaux += d.cout;
+    const nomBloc = t ? t.nom : c ? RM.COINS[tk][0] : '';
+    S.travaux.push({ k, tribune: P[2] ? tk : null, jours: d.jours, total: d.jours, cout: d.cout, nom: P[1] + (nomBloc ? ' : ' + nomBloc : '') });
+    return `Chantier lancé : ${P[1].toLowerCase()}${nomBloc ? ' (' + nomBloc + ')' : ''}. ${RM.fk(d.cout)}, ${d.jours} jours.`;
+  };
+  const apply0 = RM.applyStadeWork;
+  RM.applyStadeWork = (W, w) => {
+    const S = S0(W);
+    if (!NOMS.has(w.k)) { apply0(W, w); if (w.k === 'loges') tri(W, 'ouest').loges = (tri(W, 'ouest').loges || 0) + 10; return; }
+    const t = w.tribune ? tri(W, w.tribune) : null, c = w.tribune && S.coins[w.tribune];
+    switch (w.k) {
+      case 'coin': c.etages = 1; break;
+      case 'coinEtage': c.etages++; break;
+      case 'etage4': t.places += Math.round(t.places * 0.3); t.etages = 4; break;
+      case 'logesT': t.loges = (t.loges || 0) + 10; S.loges += 10; break;
+      case 'debout': t.debout = true; t.places = Math.round(t.places * 1.25); t.confort = 1; break;
+      case 'assis': t.debout = false; t.places = Math.round(t.places / 1.25); t.confort = 2; break;
+      case 'toitTotal': S.ferme = 1; break;
+    }
+    RM.myClub(W).capacite = RM.capacite(W);
+    RM.mail(W, 'Club', 'Services techniques', 'Chantier terminé : ' + w.nom, `Les travaux sont livrés. Capacité du stade : <b>${RM.capacite(W).toLocaleString('fr-FR')} places</b> (hors VIP et loges).${w.k === 'toitTotal' ? '<br><br>Le stade est fermé : ambiance décuplée, et la salle accueille désormais concerts et salons.' : ''}`, [['Voir le stade', 'go:stade']]);
+  };
+  // le dernier étage d'une tribune peut aller jusqu'à 4 avec le projet « méga-tribune »
+  const mig = RM.migrate;
+  RM.migrate = (W) => { const r = mig(W); if (W.my && W.my.stade) S0(W); return r; };
+  const ng = RM.newGame;
+  RM.newGame = (o) => { const W = ng(o); S0(W); return W; };
+})(globalThis.RM);
+
+</script>
+<script>
 'use strict';
 // =====================================================================
 //  Boîte à outils de l'interface : icônes, étoiles, portraits, graphiques,
@@ -7126,7 +7949,7 @@ const S = {};                        // écrans : S.nom(arg) rend du HTML
 const AFTER = {};                    // actions à lancer après l'affichage d'un écran (dessins)
 
 const MENU = [
-  ['Mon club', [['accueil', 'home', 'Accueil'], ['inbox', 'inbox', 'Messages'], ['actus', 'news', 'Actualités'], ['presse', 'mic', 'Presse'], ['com', 'video', 'Communication'], ['vie', 'family', 'Vie privée'], ['calendrier', 'cal', 'Calendrier'], ['competition', 'trophy', 'Compétitions']]],
+  ['Mon club', [['accueil', 'home', 'Accueil'], ['inbox', 'inbox', 'Messages'], ['actus', 'news', 'Actualités'], ['presse', 'mic', 'Presse'], ['com', 'video', 'Communication'], ['vie', 'family', 'Vie privée'], ['calendrier', 'cal', 'Calendrier'], ['competition', 'trophy', 'Compétitions'], ['palmares', 'trophy', 'Palmarès'], ['carriere', 'crown', 'Ma carrière']]],
   ['Équipe', [['effectif', 'users', 'Effectif'], ['equipe', 'shirt', 'Composition et tactique'], ['entrainement', 'whistle', 'Entraînement'], ['medical', 'cross', 'Infirmerie'], ['vestiaire', 'heart', 'Vestiaire']]],
   ['Avenir', [['recrutement', 'globe', 'Recrutement'], ['monde', 'map', 'Carte du monde'], ['formation', 'sprout', 'Centre de formation'], ['staff', 'brief', 'Staff']]],
   ['Entreprise', [['finances', 'euro', 'Finances'], ['billetterie', 'ticket', 'Billetterie'], ['stade', 'stadium', 'Stade'], ['marque', 'tshirt', 'Maillot et boutique'], ['infra', 'build', 'Infrastructures'], ['president', 'crown', 'Président']]],
@@ -7242,8 +8065,8 @@ function renderTitle() {
   <div class="brand"><div class="logo">${ic('shirt', 30)}</div><div><h1>Rugby Manager</h1><div class="mut">Gère un club du Top 14 ou de Pro D2 : effectif, tactique, formation, stade, finances, Coupes d'Europe.</div></div></div>
   <div class="grid g2" style="margin-top:22px">
     <div class="card"><h3>Nouvelle partie</h3>
-      <label class="f">Ton club</label>${segB(String(NG.div), [['1', 'Top 14'], ['2', 'Pro D2 (viser la montée)']], 'setNgDiv')}<div class="clubgrid" style="margin-top:10px">${clubs.map(([i, nom, c]) => `<button class="clubpick ${NG.club === i ? 'on' : ''}" onclick="NG.club=${i};render()">${crest({ col: c.col, col2: c.col2, court: NG.reels ? c.codeR : c.code }, 30)}<span>${esc(nom)}</span><small>${'★'.repeat(Math.max(1, Math.round((c.force - (c.d2 ? 56 : 64)) / 4)))}</small></button>`).join('')}</div>
-      <div class="mut small" style="margin:8px 0 12px">${esc(NG.reels ? sel.nomR : sel.nom)} · ${esc(NG.reels && sel.stadeR ? sel.stadeR : sel.stade)} (${nf(sel.capacite)} places) · force estimée ${sel.force}</div>
+      <label class="f">Ton club</label>${segB(String(NG.div), [['1', 'Top 14'], ['2', 'Pro D2 (viser la montée)'], ['3', 'Fonder mon club']], 'setNgDiv')}${NG.div === 3 ? ngFonder() : ''}<div style="${NG.div === 3 ? 'display:none' : ''}"><div class="clubgrid" style="margin-top:10px">${clubs.map(([i, nom, c]) => `<button class="clubpick ${NG.club === i ? 'on' : ''}" onclick="NG.club=${i};render()">${crest({ col: c.col, col2: c.col2, court: NG.reels ? c.codeR : c.code }, 30)}<span>${esc(nom)}</span><small>${'★'.repeat(Math.max(1, Math.round((c.force - (c.d2 ? 56 : 64)) / 4)))}</small></button>`).join('')}</div>
+      <div class="mut small" style="margin:8px 0 12px">${esc(NG.reels ? sel.nomR : sel.nom)} · ${esc(NG.reels && sel.stadeR ? sel.stadeR : sel.stade)} (${nf(sel.capacite)} places) · force estimée ${sel.force}</div></div>
       <div class="grid g2"><div><label class="f">Ton prénom</label><input class="inp" value="${esc(NG.prenom)}" placeholder="Alex" oninput="NG.prenom=this.value"></div><div><label class="f">Ton nom</label><input class="inp" value="${esc(NG.nom)}" placeholder="Delmont" oninput="NG.nom=this.value"></div></div>
       <label class="f">Niveau des entraîneurs adverses (IA)</label>${segB(NG.ia, [['debutant', 'Débutant'], ['intermediaire', 'Intermédiaire'], ['experimente', 'Expérimenté'], ['expert', 'Expert']], 'setNgIa')}
       <div class="mut small" style="margin:6px 0 12px">${({ debutant: 'L\'adversaire garde son plan quoi qu\'il arrive.', intermediaire: 'L\'adversaire réagit à la mi-temps et au score.', experimente: 'L\'adversaire lit ton jeu et applique les contres connus.', expert: 'L\'adversaire repère tes changements en quelques minutes.' })[NG.ia]}</div>
@@ -7261,11 +8084,21 @@ function renderTitle() {
 }
 function setNgIa(k) { NG.ia = k; render(); }
 function setNgDiv(k) { NG.div = +k; NG.club = NG.div === 2 ? 14 : 0; render(); }
+let NGF = { nom: '', ville: '', col: '#0f766e', col2: '#ffffff', fortune: 3000, apport: 800 };
+function ngFonder() {
+  return `<div class="card flat" style="margin-top:10px;padding:12px"><div class="mut small" style="margin-bottom:8px">Tu crées ton club en Fédérale 3, avec ta fortune personnelle. Objectif : cinq montées jusqu'au Top 14.</div>
+    <div class="grid g2"><div><label class="f">Nom du club</label><input class="inp" value="${esc(NGF.nom)}" placeholder="Racing Club de mon village" oninput="NGF.nom=this.value"></div><div><label class="f">Ville</label><input class="inp" value="${esc(NGF.ville)}" placeholder="Mon village" oninput="NGF.ville=this.value"></div></div>
+    <div class="row" style="gap:12px;margin-top:8px"><label class="small">Couleur 1 <input type="color" value="${NGF.col}" oninput="NGF.col=this.value"></label><label class="small">Couleur 2 <input type="color" value="${NGF.col2}" oninput="NGF.col2=this.value"></label></div>
+    <label class="f">Ta fortune de départ</label>${segB(String(NGF.fortune), [['1000', '1 M€'], ['3000', '3 M€'], ['10000', '10 M€']], 'setNgFortune')}
+    <label class="f">Apport dans le club au départ (k€)</label><input class="inp" type="number" min="100" step="50" value="${NGF.apport}" oninput="NGF.apport=+this.value">
+    <div class="mut tiny" style="margin-top:4px">Le reste reste sur ton compte : tu pourras l'injecter plus tard.</div></div>`;
+}
+function setNgFortune(k) { NGF.fortune = +k; NGF.apport = Math.min(NGF.apport, NGF.fortune); render(); }
 function setNgReels(k) { NG.reels = k === 'r'; render(); }
 async function newGame() {
   $('main').innerHTML = '<div class="titlewrap"><h2>Création du monde…</h2><div class="mut">Clubs, effectifs, calendrier, staff.</div></div>';
   await new Promise((r) => setTimeout(r, 30));
-  W = RM.newGame({ club: NG.club, reels: NG.reels, ia: NG.ia, seed: (Date.now() % 1e9) | 0, manager: { prenom: NG.prenom.trim() || 'Alex', nom: NG.nom.trim() || 'Delmont' } });
+  W = RM.newGame({ club: NG.div === 3 ? 0 : NG.club, reels: NG.reels, ia: NG.ia, seed: (Date.now() % 1e9) | 0, manager: { prenom: NG.prenom.trim() || 'Alex', nom: NG.nom.trim() || 'Delmont' }, fonder: NG.div === 3 ? { nom: NGF.nom.trim() || 'Racing Club de mon village', ville: NGF.ville.trim() || 'Mon village', col: NGF.col, col2: NGF.col2, fortune: NGF.fortune, apport: Math.max(100, Math.min(NGF.apport, NGF.fortune)) } : null });
   UI.slot = 'p' + Date.now(); UI.screen = 'accueil'; UI.hist = [];
   await RM.save(W, UI.slot, RM.myClub(W).nom + ' · ' + W.my.manager.prenom + ' ' + W.my.manager.nom);
   render();
@@ -7476,6 +8309,7 @@ function matchReport(id) {
 let compTab = 'classement', statK = 'essais', compSel = null;
 const EURO_LIB = { huitiemes: 'Huitièmes de finale', quarts: 'Quarts de finale', demies: 'Demi-finales', finale: 'Finale' };
 function leagueTable(lg, R) {
+  if (RM.isBas && RM.isBas(lg)) return basTable(lg, R);
   const d2 = lg === 'Pro D2';
   if (!R.length) return '<div class="card"><div class="mut">Ce championnat démarre à la saison prochaine : cette partie a été créée avant son ajout.</div></div>';
   const q = (r) => r <= 2 ? 'q1' : r <= 6 ? 'q2' : !d2 && r === 13 ? 'q3' : (!d2 && r === 14) || (d2 && r >= 15) ? 'q4' : '';
@@ -7496,6 +8330,7 @@ function koLine(f) {
 }
 // phases finales d'un championnat (barrages, demies, finale, accession)
 function leaguePlayoffs(lg) {
+  if (!RM.PO[lg]) return '';
   const P = RM.PO[lg], F = W.season.fixtures.filter((f) => [P.b, P.d, P.f].includes(f.comp) || f.tour === 'acc');
   if (!F.length) return '';
   const lib = (f) => f.tour === 'acc' ? 'Match d\'accession' : f.comp.replace('Pro D2 · ', '').replace(/^./, (c) => c.toUpperCase());
@@ -7524,10 +8359,11 @@ function euroView(nom) {
 }
 S.competition = () => {
   const lg = compSel || RM.myLeague(W);
+  if (lg === 'Amateurs') return `<h2>Compétitions</h2><div class="sub">Nationale, Fédérale 1, 2 et 3 : deux clubs montent et deux descendent chaque saison.</div>${segB(lg, compSegs(), 'setCompSel')}<div style="height:10px"></div>${amateursView()}`;
   const isLg = RM.isLeague(lg);
   if (!isLg && compTab !== 'classement' && compTab !== 'palmares') compTab = 'classement';
   const R = isLg ? RM.ranking(W, lg) : [];
-  const div = lg === 'Pro D2' ? 2 : 1;
+  const div = lg === 'Top 14' ? 1 : lg === 'Pro D2' ? 2 : (RM.divDe && RM.divDe(lg)) || 1;
   let body = '';
   if (compTab === 'classement') {
     body = isLg ? leagueTable(lg, R) + leaguePlayoffs(lg) : euroView(lg);
@@ -7558,9 +8394,38 @@ S.competition = () => {
   const po = W.season.po && W.season.po[lg], my = RM.myEuro ? RM.myEuro(W) : null;
   const sub = isLg ? (po && po.champion ? 'Champion : ' + esc(RM.club(W, po.champion).nom) : RM.ranking(W, lg).some((t) => t.J) ? (po ? 'phase finale' : 'saison régulière') : 'avant la première journée') : (my && my.nom === lg ? 'mon club y joue' : 'mon club n\'y joue pas cette saison');
   return `<h2>Compétitions</h2><div class="sub">Saison ${W.season.year}-${W.season.year + 1} · ${esc(lg)} · ${sub}</div>
-  ${segB(lg, [['Top 14', 'Top 14'], ['Pro D2', 'Pro D2'], ['Champions Cup', 'Champions Cup'], ['Challenge Cup', 'Challenge Cup']], 'setCompSel')}<div style="height:10px"></div>
+  ${segB(lg, compSegs(), 'setCompSel')}<div style="height:10px"></div>
   ${tabs(compTab, isLg ? [['classement', 'Classement'], ['stats', 'Joueurs'], ['clubs', 'Comparer les clubs'], ['palmares', 'Palmarès']] : [['classement', 'Poules et tableau'], ['palmares', 'Palmarès']], 'setCompTab')}${body}`;
 };
+function compSegs() {
+  const my = RM.myLeague(W), L = [['Top 14', 'Top 14'], ['Pro D2', 'Pro D2']];
+  if (RM.isBas && RM.isBas(my)) L.push([my, my]);
+  return L.concat([['Amateurs', 'Divisions amateurs'], ['Champions Cup', 'Champions Cup'], ['Challenge Cup', 'Challenge Cup']]);
+}
+// classement d'un championnat amateur joué match par match (le mien)
+function basTable(lg, R) {
+  const n = R.length, d = RM.divDe(lg), q = (r) => r <= 2 ? 'q1' : r > n - 2 && d < 6 ? 'q4' : '';
+  return `<div class="card flat">${table('cls' + lg, R.map((t, i) => Object.assign({ rang: i + 1 }, t)), [
+      ['#', (t) => t.rang, (t) => `<span class="${q(t.rang)}">${t.rang}</span>`],
+      ['Club', (t) => RM.club(W, t.id).nom, (t) => `<div class="row" style="gap:8px">${crest(RM.club(W, t.id), 22)}${esc(RM.club(W, t.id).nom)}</div>`],
+      ['Pts', (t) => t.pts, (t) => `<b>${t.pts}</b>`, 'v'], ['J', (t) => t.J, null, 'v'], ['G', (t) => t.G, null, 'v'], ['N', (t) => t.N, null, 'v'], ['P', (t) => t.P, null, 'v'],
+      ['Diff.', (t) => t.pp - t.pc, (t) => (t.pp - t.pc > 0 ? '+' : '') + (t.pp - t.pc), 'v'], ['Forme', (t) => t.forme.slice(-5).join(''), (t) => t.forme.slice(-5).map((x) => `<span class="fm ${x}">${x}</span>`).join('')]
+    ], (t) => `clubView(${t.id})`, { me: (t) => t.id === W.my.club })}
+    <div class="legend small" style="padding:10px 12px"><span><i style="background:var(--gold)"></i>1-2 : montée${d === 3 ? ' en Pro D2' : ' en ' + RM.DIV_LIGUE[d - 1]}</span>${d < 6 ? `<span><i style="background:var(--red)"></i>${n - 1}-${n} : descente en ${RM.DIV_LIGUE[d + 1]}</span>` : ''}</div><div class="mut tiny" style="padding:0 12px 12px">Pas de phase finale : le premier est champion.</div></div>`;
+}
+// les quatre divisions amateurs : classement en direct pour la mienne, sinon le dernier classement final (simulé)
+function amateursView() {
+  const H = (W.basHist || []).slice(-1)[0];
+  return `<div class="grid g2">${[3, 4, 5, 6].map((d) => {
+    const lg = RM.DIV_LIGUE[d], mine = RM.myLeague(W) === lg, clubs = W.clubs.filter((c) => c.div === d);
+    let rows, titre;
+    if (mine && RM.ranking(W, lg).some((t) => t.J)) { rows = RM.ranking(W, lg).map((t) => [t.id, t.pts]); titre = 'Saison en cours (ton championnat)'; }
+    else if (H && H.tabs[d]) { rows = H.tabs[d].map((id) => [id, null]); titre = `Classement final ${H.saison}`; }
+    else { rows = clubs.sort((a, b) => b.force - a.force).map((c) => [c.id, null]); titre = 'Les clubs (classement en fin de saison)'; }
+    const n = rows.length;
+    return `<div class="card"><h3>${esc(lg)}</h3><div class="mut tiny" style="margin-bottom:6px">${esc(titre)}</div>${rows.map(([id, pts], i) => { const c = RM.club(W, id); if (!c) return ''; return `<div class="li" style="padding:5px 0${id === W.my.club ? ';background:rgba(255,200,0,.08)' : ''}" onclick="clubView(${id})"><b style="width:22px" class="${H || mine ? (i < 2 ? 'q1' : i >= n - 2 && d < 6 ? 'q4' : '') : ''}">${i + 1}</b>${crest(c, 20)}<span style="flex:1;margin-left:8px">${esc(c.nom)}${c.div !== d ? ` <span class="mut tiny">(maintenant en ${esc(RM.DIV_LIGUE[c.div] || 'autre division')})</span>` : ''}</span>${pts != null ? `<b>${pts}</b>` : ''}</div>`; }).join('')}</div>`;
+  }).join('')}</div><div class="mut small" style="margin-top:10px">Les divisions où ton club ne joue pas sont simulées d'un coup en fin de saison (résultats, montées, descentes). Le jour où ton club y joue, tu vis le championnat match par match.</div>`;
+}
 function setCompTab(k) { compTab = k; render(); }
 function setCompSel(k) { compSel = k; compTab = 'classement'; render(); }
 function setStatK(k) { statK = k; render(); }
@@ -7681,6 +8546,7 @@ S.joueur = (id) => {
   } else if (pTab === 'stats') {
     const s = p.st;
     body = `<div class="card"><h3>Saison en cours</h3><div class="kpis3"><div><div class="mut small">Matchs</div><b>${s.mj}</b><div class="mut tiny">${s.tit} titularisations</div></div><div><div class="mut small">Essais</div><b>${s.essais}</b></div><div><div class="mut small">Points</div><b>${s.pts}</b></div><div><div class="mut small">Note moyenne</div><b>${s.mj ? (s.noteSum / s.mj).toFixed(2) : '–'}</b></div><div><div class="mut small">Plaquages</div><b>${s.plaquages || 0}</b><div class="mut tiny">${s.manques || 0} manqués</div></div><div><div class="mut small">Franchissements</div><b>${s.franch || 0}</b></div><div><div class="mut small">Mètres</div><b>${s.metres || 0}</b></div><div><div class="mut small">Passes décisives</div><b>${s.passesD || 0}</b></div><div><div class="mut small">Grattages</div><b>${s.grattages || 0}</b></div><div><div class="mut small">Hommes du match</div><b>${s.hdm || 0}</b></div></div></div>
+    ${(p.distinctions || []).length ? `<div class="card" style="margin-top:12px"><h3>🏆 Distinctions</h3><div class="distinc">${p.distinctions.slice().reverse().map((d) => `<span>${esc(d.s)} · ${esc(d.t)}</span>`).join('')}</div></div>` : ''}
     <div class="card" style="margin-top:12px"><h3>Carrière</h3>${p.carriere.length ? table('car' + p.id, p.carriere.slice().reverse(), [['Saison', (x) => x.saison], ['Club', (x) => x.club], ['MJ', (x) => x.mj, null, 'v'], ['Tit.', (x) => x.tit, null, 'v'], ['Essais', (x) => x.essais, null, 'v'], ['Points', (x) => x.pts, null, 'v'], ['Note', (x) => x.note, null, 'v'], ['Niveau', (x) => x.ovr, (x) => badgeN(x.ovr), 'v']]) : '<div class="mut small">Première saison suivie par le jeu.</div>'}</div>`;
   } else if (pTab === 'medical') {
     body = `<div class="grid g2"><div class="card"><h3>État</h3>${p.blessure ? `<div class="warnbox"><b>${esc(p.blessure.type)}</b> (${esc(p.blessure.zone).toLowerCase()}), ${esc(p.blessure.contexte)} le ${RM.fdate(p.blessure.date)}. Encore <b>${p.blessure.jours} jours</b> (sur ${p.blessure.total}).</div>` : '<div class="okbox">Apte.</div>'}
@@ -8495,6 +9361,186 @@ function fxChips(f) {
 
 </script>
 <script>
+// ---------- Palmarès (club, entraîneur, trophées de fin de saison, champions) et Ma carrière ----------
+let palTab = 'club', palSaison = null, carTab = 'resume', frTab = 'liste';
+const TROPHEE_ICO = { 'Top 14': '🛡️', 'Pro D2': '🛡️', 'Champions Cup': '🏆', 'Challenge Cup': '🏆', 'Nationale': '🥇', 'Fédérale 1': '🥇', 'Fédérale 2': '🥇', 'Fédérale 3': '🥇' };
+const KTITRE = { top14: 'Top 14', cc: 'Champions Cup', chc: 'Challenge Cup', prod2: 'Pro D2', bas: 'Division amateur', tournoi: 'Six Nations', grandchelem: 'Grand Chelem', cdm: 'Coupe du monde', coach: 'Entraîneur de l\'année' };
+
+function trophyCard(nom, annees, sous) {
+  return `<div class="tro"><div class="troi">${TROPHEE_ICO[nom] || '🏆'}</div><div style="flex:1"><b>${esc(nom)}</b><div class="mut tiny">${esc(sous || '')}</div><div class="small" style="margin-top:4px">${annees.map(esc).join(' · ')}</div></div><div class="tron">${annees.length}</div></div>`;
+}
+function prestigeJauge(v) {
+  return `<div class="pj"><div class="pjb" style="width:${v}%"></div></div><div class="row small" style="justify-content:space-between;margin-top:4px"><span class="mut">Inconnu</span><b>${v}/100 · ${esc(RM.niveauPrestige(v))}</b><span class="mut">Légende</span></div>`;
+}
+
+S.palmares = () => {
+  const c = RM.myClub(W), m = W.my.manager;
+  let body = '';
+  if (palTab === 'club') {
+    const A = RM.armoire(c), keys = Object.keys(A);
+    const hist = W.history.filter((h) => (h.club || W.my.club) === W.my.club);
+    body = `<div class="card"><h3>Armoire à trophées · ${esc(c.nom)}</h3>${keys.length ? `<div class="trogrid">${keys.map((k) => trophyCard(k, A[k], k === 'Top 14' ? 'Bouclier de Brennus' : '')).join('')}</div>` : '<div class="mut">Pas encore de trophée. Le premier est toujours le plus beau.</div>'}</div>
+    <div class="card" style="margin-top:12px"><h3>Saisons du club avec toi</h3>${hist.length ? hist.slice().reverse().map((h) => `<div class="li"><b style="width:90px">${esc(h.saison)}</b><span style="flex:1">${esc(h.ligue || '')} · <b>${h.monRang}${h.monRang === 1 ? 'er' : 'e'}</b>${h.champion === W.my.club ? ' · 🛡️ champion de France' : ''}${h.championD2 === W.my.club ? ' · champion de Pro D2' : ''}${h.europe && h.europe.cc === W.my.club ? ' · 🏆 Champions Cup' : ''}${h.europe && h.europe.chc === W.my.club ? ' · 🏆 Challenge Cup' : ''}</span><span class="mut small">${h.finances != null ? 'bilan ' + RM.fk(h.finances) : ''}</span></div>`).join('') : '<div class="mut">Ta première saison est en cours.</div>'}</div>`;
+  } else if (palTab === 'coach') {
+    const pr = RM.prestigeCoach(W), P = m.palmares || [];
+    const par = {}; for (const x of P) (par[x.k] = par[x.k] || []).push(x);
+    body = `<div class="grid g2"><div class="card"><h3>${esc(m.prenom + ' ' + m.nom)}</h3>${prestigeJauge(pr)}
+      <div class="kpis3" style="margin-top:14px"><div><div class="mut small">Titres</div><b>${P.filter((x) => x.k !== 'coach').length}</b></div><div><div class="mut small">Réputation</div><b>${Math.round(m.rep)}</b></div><div><div class="mut small">Saisons</div><b>${m.saisons || W.history.length}</b></div></div>
+      <div class="mut small" style="margin-top:10px">Le prestige monte avec les titres, les trophées d'entraîneur de l'année et l'expérience. Il fait grimper ton salaire, ta réputation dans la presse, et à partir de 70 la fédération peut t'offrir l'équipe de France.</div></div>
+      <div class="card"><h3>Titres d'entraîneur</h3>${P.length ? `<div class="trogrid">${Object.entries(par).map(([k, L]) => trophyCard(KTITRE[k] || L[0].t, L.map((x) => x.s + (x.club ? ' (' + x.club + ')' : '')), L[0].t)).join('')}</div>` : '<div class="mut">Aucun titre pour l\'instant.</div>'}</div></div>
+      ${(m.fonde || []).length ? `<div class="card" style="margin-top:12px"><h3>Clubs fondés</h3>${m.fonde.map((f) => `<div class="li"><b style="width:60px">${f.s}</b>${esc(f.nom)}</div>`).join('')}</div>` : ''}`;
+  } else if (palTab === 'trophees') {
+    const H = W.history.filter((h) => h.awards && Object.keys(h.awards).length);
+    if (!H.length) body = '<div class="card"><div class="mut">Les trophées individuels (meilleur joueur, révélation, meilleur marqueur, équipe type, entraîneur de l\'année) sont remis à la fin de chaque saison. Rendez-vous le 1er juillet !</div></div>';
+    else {
+      const h = H.find((x) => x.saison === palSaison) || H[H.length - 1];
+      const pl = (a) => a ? `<a onclick="${W.players[a.id] ? `fiche(${a.id})` : ''}" style="cursor:pointer"><b>${esc(a.nom)}</b></a> <span class="mut tiny">${esc(RM.club(W, a.club) ? RM.club(W, a.club).court : '')} · ${esc(RM.POSTES[a.poste] || '')}</span>` : '—';
+      body = `${segB(h.saison, H.slice(-6).map((x) => [x.saison, x.saison]), 'setPalSaison')}<div style="height:10px"></div>` + Object.entries(h.awards).map(([lg, a]) => `<div class="card" style="margin-bottom:12px"><h3>${esc(lg)} · ${esc(h.saison)}</h3>
+        <div class="grid g2"><div>
+          <div class="li"><span style="width:190px">🥇 Meilleur joueur</span><span style="flex:1">${pl(a.joueur)}${a.joueur && a.joueur.note ? ` <span class="mut tiny">note ${a.joueur.note}</span>` : ''}</span></div>
+          <div class="li"><span style="width:190px">🌱 Révélation</span><span style="flex:1">${pl(a.revelation)}</span></div>
+          <div class="li"><span style="width:190px">🏉 Meilleur marqueur</span><span style="flex:1">${pl(a.essais)}${a.essais ? ` <span class="mut tiny">${a.essais.v} essais</span>` : ''}</span></div>
+          <div class="li"><span style="width:190px">🎯 Meilleur réalisateur</span><span style="flex:1">${pl(a.points)}${a.points ? ` <span class="mut tiny">${a.points.v} pts</span>` : ''}</span></div>
+          <div class="li"><span style="width:190px">🧱 Meilleur plaqueur</span><span style="flex:1">${pl(a.plaqueur)}</span></div>
+          <div class="li"><span style="width:190px">📋 Entraîneur de l'année</span><span style="flex:1"><b>${esc(a.coach ? a.coach.nom : '—')}</b> <span class="mut tiny">${a.coach && RM.club(W, a.coach.club) ? esc(RM.club(W, a.coach.club).nom) : ''}</span></span></div>
+        </div><div><div class="mut small" style="margin-bottom:6px">Équipe type</div>${a.equipe.map((x) => `<div class="row small" style="gap:8px;padding:2px 0">${posTag(x.poste)} ${pl(x)}</div>`).join('')}</div></div></div>`).join('');
+    }
+  } else {
+    const nm = (id) => id && RM.club(W, id) ? esc(RM.club(W, id).court) : '–';
+    body = `<div class="card flat">${table('champs', W.history.slice().reverse(), [['Saison', (h) => h.saison], ['Top 14', (h) => nm(h.champion)], ['Pro D2', (h) => nm(h.championD2)], ['Champions Cup', (h) => nm(h.europe && h.europe.cc)], ['Challenge Cup', (h) => nm(h.europe && h.europe.chc)], ['Mon club', (h) => `${esc(h.ligue || '')} · ${h.monRang}e`], ['Meilleur joueur', (h) => h.awards && h.awards['Top 14'] && h.awards['Top 14'].joueur ? esc(h.awards['Top 14'].joueur.nom) : '–']])}</div>`;
+  }
+  return `<h2>Palmarès</h2><div class="sub">Trophées du club, titres de l'entraîneur et récompenses de fin de saison.</div>${tabs(palTab, [['club', 'Mon club'], ['coach', 'Entraîneur'], ['trophees', 'Trophées de la saison'], ['champions', 'Tous les champions']], 'setPalTab')}${body}`;
+};
+function setPalTab(k) { palTab = k; render(); }
+function setPalSaison(k) { palSaison = k; render(); }
+
+// ================= MA CARRIÈRE =================
+S.carriere = () => {
+  const m = W.my.manager, fr = W.my.france;
+  let body = '';
+  if (carTab === 'resume') {
+    const pr = RM.prestigeCoach(W), sal = RM.salaireCoach(W);
+    body = `<div class="grid g2"><div class="card"><h3>Prestige</h3>${prestigeJauge(pr)}
+      <div class="kpis3" style="margin-top:14px"><div><div class="mut small">Salaire du club</div><b>${RM.fk(sal)}</b><div class="mut tiny">par mois</div></div><div><div class="mut small">Équipe de France</div><b>${fr ? RM.fk(RM.SALAIRE_FRANCE) : '—'}</b><div class="mut tiny">${fr ? 'par mois' : 'pas sélectionneur'}</div></div><div><div class="mut small">Patrimoine</div><b>${RM.fk(RM.patrimoine(W))}</b><div class="mut tiny">${RM.fk(m.argent)} disponibles</div></div></div></div>
+      <div class="card"><h3>Primes de titres</h3>${(m.primes || []).length ? m.primes.slice().reverse().slice(0, 10).map((p) => `<div class="li"><b style="width:90px">${esc(p.s)}</b><span style="flex:1">${esc(p.t)}</span><b style="color:var(--green)">+${RM.fk(p.m)}</b></div>`).join('') : '<div class="mut small">Chaque titre te rapporte une prime personnelle : Top 14 250 k€, Champions Cup 200 k€, Tournoi 150 k€, Coupe du monde 600 k€…</div>'}</div></div>
+      <div class="card" style="margin-top:12px"><h3>Ce que tu peux faire</h3><div class="grid g2 small">
+        <div class="li" onclick="setCarTab('argent')" style="cursor:pointer">💶 <span style="flex:1;margin-left:8px">Faire fructifier ton argent (livret, placements, bourse)</span></div>
+        <div class="li" onclick="setCarTab('club')" style="cursor:pointer">🏗️ <span style="flex:1;margin-left:8px">${W.my.proprio === W.my.club ? 'Investir dans ton club et inviter tes anciens joueurs' : 'Fonder ton propre club, en Fédérale 3'}</span></div>
+        <div class="li" onclick="setCarTab('france')" style="cursor:pointer">🇫🇷 <span style="flex:1;margin-left:8px">${fr ? 'Diriger l\'équipe de France' : 'Viser le poste de sélectionneur (prestige 70)'}</span></div>
+        <div class="li" onclick="go('palmares')" style="cursor:pointer">🏆 <span style="flex:1;margin-left:8px">Voir ton palmarès</span></div></div></div>`;
+  } else if (carTab === 'argent') {
+    const pl = m.placements || { prudent: 0, equilibre: 0, dynamique: 0 }, H = (m.patriHist || []).slice(-36);
+    const mx = Math.max(1, ...H.map((x) => x[1])), spark = H.length > 1 ? `<svg viewBox="0 0 300 60" style="width:100%;height:70px"><polyline fill="none" stroke="var(--gold)" stroke-width="2" points="${H.map((x, i) => `${(i / (H.length - 1) * 300).toFixed(1)},${(58 - x[1] / mx * 54).toFixed(1)}`).join(' ')}"/></svg>` : '<div class="mut small">La courbe apparaîtra après quelques mois.</div>';
+    body = `<div class="card"><div class="kpis3"><div><div class="mut small">Disponible</div><b>${RM.fk(m.argent)}</b></div><div><div class="mut small">Placé</div><b>${RM.fk(RM.sum(Object.values(pl)))}</b></div><div><div class="mut small">Gains cumulés</div><b style="color:${(m.gainsPlac || 0) >= 0 ? 'var(--green)' : 'var(--red)'}">${RM.fk(m.gainsPlac || 0)}</b></div></div>${spark}</div>
+      <div class="grid g3" style="margin-top:12px">${Object.entries(RM.PLACEMENTS).map(([k, [nom, mu, sd]]) => `<div class="card"><h3>${esc(nom)}</h3><div class="mut small">Rendement attendu ${mu} % par an · ${sd ? 'variation ±' + sd + ' %' : 'sans risque'}</div><div style="font-size:22px;font-weight:700;margin:8px 0">${RM.fk(pl[k] || 0)}</div>
+        <input class="inp" id="pl_${k}" type="number" min="0" step="10" placeholder="Montant en k€"><div class="row" style="gap:6px;margin-top:6px"><button class="btn pri" onclick="placerUI('${k}')">Placer</button><button class="btn" onclick="retirerUI('${k}')">Retirer</button></div></div>`).join('')}</div>
+      <div class="mut small" style="margin-top:10px">Les montants sont en k€ (100 = 100 000 €). La bourse peut perdre de l'argent certaines années. Ton train de vie se règle dans Vie privée.</div>`;
+  } else if (carTab === 'club') body = carClub();
+  else body = carFrance();
+  return `<h2>Ma carrière</h2><div class="sub">Ton argent, ton prestige, ton propre club et l'équipe de France.</div>${tabs(carTab, [['resume', 'Résumé'], ['argent', 'Mon argent'], ['club', W.my.proprio === W.my.club ? 'Mon club' : 'Fonder mon club'], ['france', 'Équipe de France']], 'setCarTab')}${body}`;
+};
+function setCarTab(k) { carTab = k; render(); }
+function placerUI(k) { const v = +($('pl_' + k).value || 0); toast(RM.placer(W, k, v)); render(); }
+function retirerUI(k) { const v = +($('pl_' + k).value || 0) || Infinity; toast(RM.retirer(W, k, v)); render(); }
+
+// ---------- Fonder / gérer mon club ----------
+let FC = { nom: '', ville: '', col: '#0f766e', col2: '#ffffff', apport: 500 };
+function carClub() {
+  const m = W.my.manager;
+  if (W.my.proprio === W.my.club) {
+    const c = RM.myClub(W), A = RM.anciens(W);
+    return `<div class="grid g2"><div class="card"><div class="row" style="gap:12px">${crest(c, 48)}<div><h3 style="margin:0">${esc(c.nom)}</h3><div class="mut small">${esc(RM.myLeague(W))} · fondé en ${c.fonde || '—'} · trésorerie ${RM.fk(W.my.cash)}</div></div></div>
+        <div class="mut small" style="margin:10px 0">Tu es le propriétaire : l'argent que tu injectes va directement dans les caisses du club (recrutement, travaux du stade, staff).</div>
+        <div class="row" style="gap:6px"><input class="inp" id="inj" type="number" min="10" step="10" placeholder="Montant en k€ (dispo : ${RM.fk(m.argent)})"><button class="btn pri" onclick="injecterUI()">Injecter</button></div>
+        <div class="mut tiny" style="margin-top:6px">Déjà injecté : ${RM.fk(RM.sum((W.my.apports || []).map((x) => x.m)))}</div></div>
+        <div class="card"><h3>La route vers le Top 14</h3>${[6, 5, 4, 3, 2, 1].map((d) => `<div class="li"><span style="width:26px">${c.div === d ? '📍' : c.div < d ? '✅' : '·'}</span><span style="flex:1;${c.div === d ? 'font-weight:700' : ''}">${esc(RM.DIV_LIGUE[d])}</span></div>`).join('')}<div class="mut tiny" style="margin-top:6px">Les deux premiers de chaque division amateur montent.</div></div></div>
+      <div class="card" style="margin-top:12px"><h3>Inviter mes anciens joueurs et mes enfants</h3><div class="mut small" style="margin-bottom:8px">Une seule proposition par joueur et par saison. Les vétérans, les joueurs libres et ceux qui ont beaucoup joué avec toi disent plus souvent oui.</div>
+        ${A.length ? table('anciens', A.slice(0, 60), [['Joueur', (a) => RM.nm(a.p), (a) => `<div class="row" style="gap:8px">${avatar(a.p, 24)}${esc(RM.nm(a.p))}${a.kid ? ' <span class="pill" style="background:var(--purple)">ton fils</span>' : ''}</div>`], ['Poste', (a) => a.p.poste, (a) => posTag(a.p.poste)], ['Âge', (a) => a.p.age, null, 'v'], ['Note', (a) => RM.ovr(a.p), null, 'v'], ['Club actuel', (a) => a.p.club ? RM.club(W, a.p.club).court : 'Libre'], ['Matchs avec toi', (a) => a.mj, null, 'v'], ['Chances', (a) => a.ch, (a) => `<b style="color:${a.ch >= 0.5 ? 'var(--green)' : a.ch >= 0.2 ? 'var(--gold)' : 'var(--red)'}">${Math.round(a.ch * 100)} %</b>`, 'v'], ['Salaire', (a) => a.sal, (a) => RM.fk(a.sal) + '/an', 'v'], ['', () => 0, (a) => a.p.invite === W.season.year ? '<span class="mut tiny">a répondu</span>' : `<button class="btn" onclick="event.stopPropagation();inviterUI(${a.p.id})">Inviter</button>`]], (a) => `fiche(${a.p.id})`, { sort: 6, desc: true }) : '<div class="mut">Aucun ancien joueur trouvé.</div>'}</div>`;
+  }
+  if (W.my.projet) {
+    const p = W.my.projet;
+    return `<div class="card"><div class="row" style="gap:12px">${crest({ col: p.col, col2: p.col2, court: RM.courtDe(p.nom) }, 48)}<div><h3 style="margin:0">${esc(p.nom)}</h3><div class="mut small">${esc(p.ville)} · démarrage en Fédérale 3 le 1er juillet · apport ${RM.fk(p.apport)}</div></div></div>
+      <div class="warnbox" style="margin-top:12px">Le 1er juillet, tu quitteras ${esc(RM.myClub(W).nom)} pour lancer ton club. Tes enfants au centre de formation te suivront, et tu pourras inviter tes anciens joueurs.</div>
+      <button class="btn" onclick="toast(RM.annulerProjet(W));render()">Annuler le projet</button></div>`;
+  }
+  const e = RM.peutFonder(W);
+  return `<div class="grid g2"><div class="card"><h3>Fonder mon club</h3><div class="mut small" style="margin-bottom:10px">Tu pars de tout en bas : Fédérale 3, un stade de 1 000 places, des joueurs du coin. Ton argent personnel finance le projet. Ensuite, cinq montées te séparent du Top 14.</div>
+      <label class="f">Nom du club</label><input class="inp" value="${esc(FC.nom)}" placeholder="Racing Club de mon village" oninput="FC.nom=this.value">
+      <label class="f">Ville</label><input class="inp" value="${esc(FC.ville)}" placeholder="Ma ville" oninput="FC.ville=this.value">
+      <div class="row" style="gap:12px;margin-top:8px"><label class="small">Couleur 1 <input type="color" value="${FC.col}" oninput="FC.col=this.value"></label><label class="small">Couleur 2 <input type="color" value="${FC.col2}" oninput="FC.col2=this.value"></label></div>
+      <label class="f">Apport de départ (k€) · disponible ${RM.fk(m.argent)}</label><input class="inp" type="number" min="100" step="50" value="${FC.apport}" oninput="FC.apport=+this.value">
+      ${e ? `<div class="warnbox" style="margin-top:10px">${esc(e)}</div>` : ''}
+      <button class="btn pri" style="margin-top:12px" ${e ? 'disabled' : ''} onclick="projeterUI()">Lancer le projet au 1er juillet</button></div>
+    <div class="card"><h3>Comment ça marche</h3><div class="small">
+      <div class="li">1. Le projet démarre au début de la prochaine saison. Tu quittes ton club actuel.</div>
+      <div class="li">2. Ton apport devient la trésorerie du club. Tu peux réinjecter de l'argent quand tu veux.</div>
+      <div class="li">3. Tes enfants au centre de formation te suivent. Tes anciens joueurs peuvent te rejoindre.</div>
+      <div class="li">4. Deux montées par division : Fédérale 3 → 2 → 1 → Nationale → Pro D2 → Top 14.</div>
+      <div class="li">5. En amateur, les budgets sont petits : un ancien pro à 300 k€ par an en Top 14 en demande 15 en Fédérale 3.</div></div></div></div>`;
+}
+function projeterUI() { toast(RM.projeterClub(W, FC)); render(); }
+function injecterUI() { toast(RM.injecter(W, +($('inj').value || 0))); render(); }
+function inviterUI(pid) { toast(RM.inviter(W, pid)); render(); }
+
+// ---------- Équipe de France ----------
+function frEligibles() {
+  const v = RM._intl.valeur;
+  return Object.values(W.players).filter((p) => p.nat === 'France' && !p.jeune && !p.retraite && p.age <= 36).sort((a, b) => v(b) - v(a));
+}
+function carFrance() {
+  const fr = W.my.france, pr = RM.prestigeCoach(W);
+  if (!fr) return `<div class="card"><h3>Équipe de France</h3><div class="small">La fédération choisit un entraîneur de Top 14 ou de Pro D2 au prestige d'au moins <b>70</b>. Le tien : <b>${pr}</b>. L'offre arrive en début de saison, dans ta messagerie.</div>${prestigeJauge(pr)}
+    <div class="mut small" style="margin-top:10px">Sélectionneur, tu choisis la liste, le XV et le plan de jeu pour les tests de novembre, le Tournoi des Six Nations et la Coupe du monde (2027, 2031, 2035…). Tes choix comptent : niveau des joueurs, adéquation au plan, joueurs qui jouent ensemble en club, expérience.</div></div>`;
+  const E = RM._intl.etat(W), F = RM.fenetreEnCours(W), nxt = RM.prochaineFenetre(W);
+  const grp = (fr.groupe || []).map((id) => W.players[id]).filter((p) => p && !p.retraite);
+  const appel = F && E.appel.France ? E.appel.France.map((id) => W.players[id]).filter(Boolean) : grp;
+  const a = RM.analyseFrance(W, appel);
+  const Q = RM._intl.QUOTA, cnt = {}; for (const p of grp) cnt[p.poste] = (cnt[p.poste] || 0) + 1;
+  const head = `<div class="grid g2"><div class="card"><h3>🇫🇷 Sélectionneur jusqu'à la Coupe du monde ${fr.fin}</h3><div class="kpis3"><div><div class="mut small">Victoires</div><b>${fr.bilan.v}</b></div><div><div class="mut small">Nuls</div><b>${fr.bilan.n}</b></div><div><div class="mut small">Défaites</div><b>${fr.bilan.d}</b></div></div>
+      <div class="small" style="margin-top:10px">${F ? `En cours : <b>${esc(F.nom)}</b> (jusqu'au ${RM.fdate(F.fin)}). La liste est figée ; ton XV et ton plan comptent pour chaque match.` : nxt ? `Prochaine échéance : <b>${esc(nxt.nom)}</b>, rassemblement le ${RM.fdate(nxt.debut)}.` : 'Pas d\'autre rassemblement cette saison.'}</div></div>
+    <div class="card"><h3>Plan de jeu de la France</h3>${segB(fr.plan || 'Conquête', Object.keys(RugbyEngine.PRESETS).map((k) => [k, k]), 'frPlan')}
+      ${a ? `<div class="list small" style="margin-top:10px"><div><span>Niveau moyen du XV</span><b>${a.niveau.toFixed(1)}</b></div><div><span>Adéquation au plan</span><b style="color:${a.adeq >= 0 ? 'var(--green)' : 'var(--red)'}">${a.adeq >= 0 ? '+' : ''}${a.adeq}</b></div><div><span>Automatismes de club</span><b>+${a.coh}</b></div><div><span>Expérience internationale</span><b>+${a.exp}</b></div><div><span>Ton influence (prestige)</span><b>${a.coach >= 0 ? '+' : ''}${a.coach}</b></div><div><span>Bonus total</span><b>${a.total >= 0 ? '+' : ''}${a.total}</b></div></div>` : '<div class="mut small" style="margin-top:8px">Choisis au moins 23 joueurs pour voir l\'analyse.</div>'}</div></div>`;
+  let body = '';
+  if (frTab === 'liste') {
+    const L = frEligibles().slice(0, 90);
+    body = `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Ma liste (${grp.length} / ${F && F.k === 'cdm' ? 33 : 36})</h3><div class="row" style="gap:6px"><button class="btn" onclick="frAuto()">Liste conseillée par le staff</button><button class="btn ghost" onclick="frVider()">Vider</button></div></div>
+      <div class="row small" style="gap:6px;flex-wrap:wrap;margin:8px 0">${Object.entries(Q).map(([k, q]) => `<span class="pill" style="background:${(cnt[k] || 0) >= q ? 'var(--green)' : 'rgba(255,255,255,.08)'}">${k} ${cnt[k] || 0}/${q}</span>`).join('')}</div>
+      ${F ? '<div class="warnbox">Rassemblement en cours : les changements de liste compteront pour le prochain.</div>' : ''}
+      ${table('frl', L, [['', (p) => grp.includes(p) ? 1 : 0, (p) => `<input type="checkbox" ${grp.includes(p) ? 'checked' : ''} onclick="event.stopPropagation();frTog(${p.id})">`], ['Joueur', (p) => RM.nm(p), (p) => `<div class="row" style="gap:8px">${avatar(p, 24)}${esc(RM.nm(p))}</div>`], ['Poste', (p) => p.poste, (p) => posTag(p.poste)], ['Club', (p) => p.club ? RM.club(W, p.club).court : 'Libre'], ['Âge', (p) => p.age, null, 'v'], ['Note', (p) => RM.ovr(p), null, 'v'], ['Sél.', (p) => p.caps || 0, null, 'v'], ['Forme', (p) => p.st && p.st.mj ? p.st.noteSum / p.st.mj : 0, (p) => p.st && p.st.mj ? (p.st.noteSum / p.st.mj).toFixed(1) : '–', 'v'], ['État', (p) => p.blessure ? 1 : 0, (p) => p.blessure ? '<span style="color:var(--red)">blessé</span>' : '']], (p) => `fiche(${p.id})`, { limit: 90 })}</div>`;
+  } else if (frTab === 'xv') {
+    const pool = (F ? appel : grp).filter((p) => !p.blessure);
+    const xv = a ? a.xv : [], banc = a ? a.banc : [];
+    body = `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Mon XV de départ</h3><button class="btn" onclick="frXvAuto()">XV conseillé</button></div>
+      ${pool.length < 23 ? '<div class="warnbox" style="margin-top:8px">Il faut d\'abord une liste d\'au moins 23 joueurs.</div>' : `<div class="grid g3" style="margin-top:10px">${RM.SLOT.slice(1).map((poste, i) => { const cur = xv.filter((p) => p.poste === poste)[RM.SLOT.slice(1, i + 1).filter((x) => x === poste).length]; return `<div><label class="f">${i + 1}. ${esc(RM.POSTES[poste])}</label><select class="inp" onchange="frSlot('${poste}', ${cur ? cur.id : 0}, +this.value)">${pool.filter((p) => p.poste === poste || (p.postes2 || []).includes(poste)).concat(pool.filter((p) => p.poste !== poste && !(p.postes2 || []).includes(poste))).map((p) => `<option value="${p.id}" ${cur && cur.id === p.id ? 'selected' : ''}>${esc(RM.nm(p))} · ${p.poste} · ${RM.ovr(p)}</option>`).join('')}</select></div>`; }).join('')}</div>
+      <div class="mut small" style="margin-top:10px">Remplaçants (choisis automatiquement parmi les meilleurs restants) : ${banc.map((p) => esc(RM.nm(p))).join(', ')}</div>`}</div>`;
+  } else {
+    const T = E.table && E.table.k === W.season.year ? Object.entries(E.table.rows).sort((x, y) => y[1].pts - x[1].pts || (y[1].pp - y[1].pc) - (x[1].pp - x[1].pc)) : null;
+    const cdm = E.cdm ? [0, 1, 2, 3].map((g) => `<div class="card flat"><h3 style="padding:8px 12px 0">Poule ${'ABCD'[g]}</h3>${RM.cdmTable(W, g).map((t, i) => `<div class="li" style="padding:4px 12px${t.n === 'France' ? ';font-weight:700' : ''}"><b style="width:20px">${i + 1}</b><span style="flex:1">${esc(t.n)}</span><b>${t.pts}</b></div>`).join('')}</div>`).join('') : '';
+    body = `<div class="grid g2" style="margin-top:12px"><div class="card"><h3>Matchs de la France sous ton mandat</h3>${(fr.hist || []).length ? fr.hist.slice().reverse().map((h) => `<div class="li"><span class="mut tiny" style="width:80px">${RM.fdate(h.date)}</span><span style="flex:1">${h.dom ? 'France – ' + esc(h.adv) : esc(h.adv) + ' – France'} <span class="mut tiny">${esc(h.comp)}</span></span><b style="color:${h.pour > h.contre ? 'var(--green)' : h.pour < h.contre ? 'var(--red)' : ''}">${h.dom ? h.pour + '-' + h.contre : h.contre + '-' + h.pour}</b></div>`).join('') : '<div class="mut">Pas encore de match.</div>'}</div>
+      <div class="card"><h3>${T ? 'Tournoi des Six Nations' : 'Compétition en cours'}</h3>${T ? T.map(([n, r], i) => `<div class="li" style="${n === 'France' ? 'font-weight:700' : ''}"><b style="width:20px">${i + 1}</b><span style="flex:1">${esc(n)}</span><span class="mut tiny" style="margin-right:10px">${r.v}V ${r.d}D</span><b>${r.pts}</b></div>`).join('') : '<div class="mut small">Le classement du Tournoi apparaît en février.</div>'}</div></div>${cdm ? `<h3 class="sec">Coupe du monde</h3><div class="grid g2">${cdm}</div>` : ''}`;
+  }
+  return head + `<div style="height:12px"></div>${tabs(frTab, [['liste', 'Ma liste'], ['xv', 'Mon XV'], ['resultats', 'Résultats']], 'setFrTab')}` + body;
+}
+function setFrTab(k) { frTab = k; render(); }
+function frPlan(k) { W.my.france.plan = k; render(); }
+function frTog(id) { const g = W.my.france.groupe = W.my.france.groupe || []; const i = g.indexOf(id); if (i >= 0) g.splice(i, 1); else if (g.length < 36) g.push(id); else toast('Liste pleine (36 joueurs).', 'ko'); render(); }
+function frVider() { W.my.france.groupe = []; W.my.france.xv = []; render(); }
+function frAuto() {
+  const Q = RM._intl.QUOTA, L = frEligibles().filter((p) => !p.blessure), g = [];
+  for (const [k, q] of Object.entries(Q)) g.push(...L.filter((p) => p.poste === k).slice(0, q).map((p) => p.id));
+  W.my.france.groupe = g; toast('Liste du staff : ' + g.length + ' joueurs. Tu peux la retoucher.'); render();
+}
+function frXvAuto() { W.my.france.xv = []; const E = RM._intl.etat(W), F = RM.fenetreEnCours(W); const pool = (F && E.appel.France ? E.appel.France : W.my.france.groupe).map((id) => W.players[id]).filter(Boolean); const c = RM.xvFrance(W, pool); W.my.france.xv = c ? c.xv.map((p) => p.id) : []; render(); }
+function frSlot(poste, ancien, nouveau) {
+  const fr = W.my.france, E = RM._intl.etat(W), F = RM.fenetreEnCours(W);
+  const pool = (F && E.appel.France ? E.appel.France : fr.groupe).map((id) => W.players[id]).filter(Boolean);
+  const cur = RM.xvFrance(W, pool); let xv = cur ? cur.xv.map((p) => p.id) : [];
+  xv = xv.filter((id) => id !== nouveau); const i = xv.indexOf(ancien); if (i >= 0) xv[i] = nouveau; else xv.push(nouveau);
+  fr.xv = xv.slice(0, 15); render();
+}
+
+</script>
+<script>
 // Stade en 3D : construit à partir du vrai stade de la partie (tribunes, étages, toits, loges, écran, éclairage, fan zone)
 // et des infrastructures du club autour. Clic sur un élément : sa fiche et ses travaux.
 'use strict';
@@ -8590,7 +9636,7 @@ function proj3(p) {
   const cp = Math.cos(ST3.pitch), sp = Math.sin(ST3.pitch);
   return [xr, z * cp + yr * sp, yr * cp - z * sp + ST3.dist];
 }
-const ZNOM = { ouest: 'Tribune d\'honneur', est: 'Tribune est', nord: 'Virage nord', sud: 'Virage sud', 'eq:ecran': 'Écran géant', 'eq:eclairage': 'Éclairage', 'eq:fanzone': 'Fan zone', 'eq:loges': 'Loges', 'eq:vip': 'Espace VIP', 'eq:presse': 'Tribune de presse' };
+const ZNOM = { ouest: 'Tribune d\'honneur', est: 'Tribune est', nord: 'Virage nord', sud: 'Virage sud', 'eq:ecran': 'Écran géant', 'eq:eclairage': 'Éclairage', 'eq:fanzone': 'Fan zone', 'eq:loges': 'Loges', 'eq:vip': 'Espace VIP', 'eq:presse': 'Tribune de presse', 'coin:no': 'Angle nord-ouest', 'coin:ne': 'Angle nord-est', 'coin:so': 'Angle sud-ouest', 'coin:se': 'Angle sud-est', 'eq:toitTotal': 'Toit intégral' };
 const zoneNom = (z) => ZNOM[z] || (z.startsWith('in:') ? (RM.INFRA.find((x) => x[0] === z.slice(3)) || [, z])[1] : z);
 function drawStade3d() {
   if (typeof stadeGLDraw === 'function' && stadeGLDraw()) return;
@@ -8659,8 +9705,21 @@ function stadeSide() {
   const works = (pred) => S.travaux.filter(pred).map((w) => `<div style="margin:8px 0"><div class="row small"><span style="flex:1;color:var(--orange)">${esc(w.nom)}</span><span class="mut tiny">${w.jours} j</span></div>${bar(w.total - w.jours, w.total, 'var(--orange)')}</div>`).join('');
   const t = S.tribunes.find((x) => x.k === z);
   if (t) return `<div class="mut small">Tribune</div><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">${esc(t.nom)}</div>
-    <div class="list" style="margin:10px 0"><div><span>Places</span><b>${nf(t.places)}</b></div><div><span>Étages</span><b>${t.etages} / 3</b></div><div><span>Confort</span><b>${'●'.repeat(t.confort)}${'○'.repeat(5 - t.confort)}</b></div><div><span>Couverte</span><b>${t.toit ? 'oui' : 'non'}</b></div></div>
-    ${S.travaux.some((w) => w.tribune === t.k) ? works((w) => w.tribune === t.k) + '<div class="mut tiny" style="margin-top:6px">Un seul chantier à la fois par tribune.</div>' : (t.etages < 3 ? proj('etage', t.k) : '') + (t.toit ? '' : proj('toit', t.k)) + (t.confort < 5 ? proj('sieges', t.k) : '')}`;
+    <div class="list" style="margin:10px 0"><div><span>Places</span><b>${nf(t.places)}</b></div><div><span>Étages</span><b>${t.etages} / ${t.etages >= 3 ? 4 : 3}</b></div><div><span>Type</span><b>${t.debout ? 'debout (populaire)' : 'assise'}</b></div><div><span>Loges</span><b>${t.loges || 0}</b></div><div><span>Confort</span><b>${'●'.repeat(t.confort)}${'○'.repeat(5 - t.confort)}</b></div><div><span>Couverte</span><b>${t.toit ? 'oui' : 'non'}</b></div></div>
+    ${S.travaux.some((w) => w.tribune === t.k) ? works((w) => w.tribune === t.k) + '<div class="mut tiny" style="margin-top:6px">Un seul chantier à la fois par tribune.</div>' : (t.etages < 3 ? proj('etage', t.k) : '') + (t.toit ? '' : proj('toit', t.k)) + (t.confort < 5 ? proj('sieges', t.k) : '') + (t.etages === 3 ? proj('etage4', t.k) : '') + proj('logesT', t.k) + (t.k !== 'ouest' ? (t.debout ? proj('assis', t.k) : proj('debout', t.k)) : '')}`;
+  if (z.startsWith('coin:')) {
+    RM.stadeInit(W); const ck = z.slice(5), co = S.coins[ck], mx = RM.coinMax(W, ck), wk = S.travaux.some((w) => w.tribune === ck);
+    return `<div class="mut small">Angle du stade</div><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">${esc(RM.COINS[ck][0])}</div>
+      <div class="list" style="margin:10px 0"><div><span>État</span><b>${co.etages ? co.etages + ' étage' + (co.etages > 1 ? 's' : '') : 'terrain vague'}</b></div><div><span>Places</span><b>${nf(co.etages * RM.PLACES_COIN)}</b></div><div><span>Hauteur possible</span><b>${mx} étage${mx > 1 ? 's' : ''}</b></div></div>
+      ${wk ? works((w) => w.tribune === ck) : !co.etages ? proj('coin', ck) : co.etages < mx ? proj('coinEtage', ck) : '<div class="mut small">Pour monter cet angle, agrandis d\'abord les deux tribunes voisines.</div>'}
+      <div class="mut tiny" style="margin-top:8px">Un stade aux quatre angles construits, avec ses tribunes couvertes, peut être fermé par un toit intégral.</div>`;
+  }
+  if (z === 'eq:toitTotal' || z === 'eq:ferme') {
+    RM.stadeInit(W); const ok = RM.stadeFermable(W), wk = S.travaux.some((w) => w.k === 'toitTotal');
+    return `<div class="mut small">Grand projet</div><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">Toit intégral</div>
+      <div class="list" style="margin:10px 0"><div><span>Stade</span><b>${S.ferme ? 'fermé' : 'ouvert'}</b></div><div><span>Tribunes couvertes</span><b>${S.tribunes.filter((x) => x.toit).length} / 4</b></div><div><span>Angles construits</span><b>${Object.values(S.coins).filter((c) => c.etages).length} / 4</b></div></div>
+      ${S.ferme ? '<div class="okbox small">Stade fermé : ambiance maximale et salle de spectacle toute l\'année.</div>' : wk ? works((w) => w.k === 'toitTotal') : ok ? proj('toitTotal', null) : '<div class="mut small">Couvre d\'abord les quatre tribunes et construis les quatre angles.</div>'}`;
+  }
   if (z.startsWith('eq:')) {
     const k = z.slice(3), val = { loges: S.loges + ' loges', vip: nf(S.vip) + ' places', presse: (S.presse || 0) + ' places', eclairage: 'niveau ' + S.eclairage, ecran: S.ecran ? 'niveau ' + S.ecran : 'aucun', fanzone: S.fanzone ? 'niveau ' + S.fanzone : 'aucune' }[k];
     return `<div class="mut small">Équipement du stade</div><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">${esc(zoneNom(z))}</div><div class="list" style="margin:10px 0"><div><span>Aujourd'hui</span><b>${esc(val || '')}</b></div></div>${S.travaux.some((w) => w.k === k) ? works((w) => w.k === k) : proj(k, null)}`;
@@ -8670,7 +9729,12 @@ function stadeSide() {
     return `<div class="mut small">Installation du club</div><div style="font-size:22px;font-weight:700;letter-spacing:-.02em">${esc(D[1])}</div><div class="row" style="margin:8px 0"><span class="lvl">${'▮'.repeat(I.lvl)}<span class="mut3">${'▮'.repeat(5 - I.lvl)}</span></span><span class="mut small" style="margin-left:8px">niveau ${I.lvl} / 5</span></div><div class="mut small">${esc(D[3])}</div>
       ${I.chantier ? `<div class="small" style="margin-top:10px;color:var(--orange)">Chantier vers le niveau ${I.chantier.cible} · ${I.chantier.jours} j</div>${bar(I.chantier.total - I.chantier.jours, I.chantier.total, 'var(--orange)')}` : I.lvl >= 5 ? '<div class="okbox small" style="margin-top:10px">Niveau maximal</div>' : `<div class="card flat" style="margin-top:10px"><div class="mut small">Niveau ${I.lvl + 1}</div><div style="font-weight:650">${fk(c)} · ${RM.infraJours(I.lvl + 1)} jours</div></div><button class="btn pri" style="width:100%;margin-top:10px" onclick="infraGo('${k}')">Lancer les travaux</button>`}`;
   }
-  return '<div class="mut small">Clique sur une tribune, un équipement ou un bâtiment.</div>';
+  RM.stadeInit(W);
+  const bloc = (zz, nom, etat) => `<div class="li" style="cursor:pointer" onclick="ST3.sel='${zz}';render()"><span style="flex:1">${esc(nom)}</span><span class="mut tiny">${esc(etat)}</span></div>`;
+  return `<div style="font-size:18px;font-weight:700">Construire bloc par bloc</div><div class="mut small" style="margin:4px 0 10px">Clique sur un bloc dans la vue 3D, ou choisis-le ici.</div>
+    ${S.tribunes.map((x) => bloc(x.k, x.nom, `${x.etages} ét. · ${nf(x.places)} pl.${x.toit ? ' · couverte' : ''}${x.debout ? ' · debout' : ''}`)).join('')}
+    ${Object.entries(RM.COINS).map(([ck, [nom]]) => bloc('coin:' + ck, nom, S.coins[ck].etages ? S.coins[ck].etages + ' ét. · ' + nf(S.coins[ck].etages * RM.PLACES_COIN) + ' pl.' : 'à construire')).join('')}
+    ${bloc('eq:toitTotal', 'Toit intégral (stade fermé)', S.ferme ? 'fait' : RM.stadeFermable(W) ? 'possible' : 'pas encore')}`;
 }
 S.stade = () => {
   const toggle = segB(stadeMode, [['3d', 'Vue 3D'], ['plan', 'Plan et tous les travaux']], 'setStadeMode');
@@ -8827,7 +9891,7 @@ function sgSpecClub(c, fill) {
   const T = (k, nom, part, et, toit) => ({ k, nom, places: Math.round(cap * part), etages: et, confort: big ? 4 : 3, toit });
   return { club: c, fill: fill || 0.85, infra: { terrain: { lvl: big ? 4 : 3 } }, sponsors: [],
     stade: { tribunes: [T('ouest', 'Tribune d\'honneur', 0.32, big ? 3 : 2, true), T('est', 'Tribune est', 0.3, mid ? 2 : 1, mid), T('nord', 'Virage nord', 0.19, big ? 2 : 1, big), T('sud', 'Virage sud', 0.19, big ? 2 : 1, big)],
-      loges: big ? 40 : 20, vip: big ? 1200 : 600, presse: 80, eclairage: big ? 4 : 3, ecran: mid ? 2 : 1, fanzone: big ? 2 : 0, travaux: [] } };
+      loges: big ? 40 : 20, vip: big ? 1200 : 600, presse: 80, eclairage: big ? 4 : 3, ecran: mid ? 2 : 1, fanzone: big ? 2 : 0, travaux: [], coins: big ? { no: { etages: 1 }, ne: { etages: 1 }, so: { etages: 1 }, se: { etages: 1 } } : null } };
 }
 
 // ---------- une tribune, dans son repère : u le long du terrain, v en s'éloignant, z vers le haut ----------
@@ -8835,10 +9899,10 @@ function sgStand(M, t, dir, half, base, C) {
   const S = C.S, work = S.travaux.find((w) => w.tribune === t.k);
   const X = { ouest: (u, v, z) => [u, -v, z], est: (u, v, z) => [-u, v, z], nord: (u, v, z) => [-v, -u, z], sud: (u, v, z) => [v, u, z] }[dir];
   const B = (u0, v0, z0, u1, v1, z1, col, o) => sgHexa(M, [X(u0, v0, z0), X(u1, v0, z0), X(u1, v1, z0), X(u0, v1, z0), X(u0, v0, z1), X(u1, v0, z1), X(u1, v1, z1), X(u0, v1, z1)], col, o || { zone: t.k });
-  const Z = { zone: t.k }, tiers = t.etages + (work && work.k === 'etage' ? 1 : 0), ends = [];
+  const Z = { zone: t.k }, etW = work && (work.k === 'etage' || work.k === 'etage4'), tiers = t.etages + (etW ? 1 : 0), ends = [];
   B(-half, base - 0.5, 0, half, base, 1.2, '#30353d', Z); // muret au bord du terrain
   for (let k = 0; k < tiers; k++) {
-    const wip = work && work.k === 'etage' && k === tiers - 1;
+    const wip = etW && k === tiers - 1;
     const rows = k === 0 ? 15 : 12, rise = k === 0 ? 0.42 : 0.57, dep = 0.82;
     let v0 = base, z0 = 0.9;
     if (k > 0) {
@@ -8850,6 +9914,11 @@ function sgStand(M, t, dir, half, base, C) {
       const a = v0 + r * dep, zr = z0 + (r + 1) * rise, zb = k === 0 ? 0 : zr - 1.0;
       B(-half, a, zb, half, a + dep, zr, wip ? SG_WIP : sgMix('#c3c7cd', '#8d939c', 0.15 + (r % 2) * 0.08), { zone: t.k, under: '#555b64' });
       if (wip) continue;
+      if (t.debout || (work && work.k === 'debout')) { // tribune debout : pas de sièges, des barrières anti-bousculade
+        if (r % 3 === 2) B(-half + 1, a + 0.7, zr, half - 1, a + 0.8, zr + 1.05, work && work.k === 'debout' ? SG_WIP : '#9aa0a8', Z);
+        C.crowd(B, -half + 0.5, half - 0.5, a, zr, t); C.crowd(B, -half + 0.5, half - 0.5, a, zr, t);
+        continue;
+      }
       const nb = Math.max(2, Math.round(2 * half / 13)), bw = 2 * half / nb;
       for (let b = 0; b < nb; b++) {
         const u0 = -half + b * bw + 0.65, u1 = -half + (b + 1) * bw - 0.65, sc = C.seat(t, k, r, b, nb, work);
@@ -8882,6 +9951,12 @@ function sgStand(M, t, dir, half, base, C) {
       sgBeam(M, back, mid, 0.35, tc, Z); sgBeam(M, X(u, vbk, zb2 + 0.45), back, 0.35, tc, Z);
     }
     if (!wip) for (let u = -uu + 3; u <= uu - 2; u += 11) for (const s of [-1, 1]) if (u + s * 5.5 > -uu && u + s * 5.5 < uu) sgBeam(M, X(u, vbk + 1.4, zb2 + 5.2), X(u + s * 5.5, (vbk + vf) / 2, (zb2 + zf) / 2 + 0.45), 0.25, tc, Z);
+  }
+  // loges construites dans une autre tribune que la tribune d'honneur
+  if (dir !== 'ouest' && (t.loges > 0 || (work && work.k === 'logesT'))) {
+    const lw = Math.min(half - 4, 6 + (t.loges || 4) * 0.5), lk = work && work.k === 'logesT', LO = lk ? { zone: t.k } : { zone: t.k, win: true, winEmi: 0.45 };
+    if (ends.length > 1) B(-lw, ends[0].v - 0.2, ends[0].z + 0.1, lw, ends[0].v + 3, ends[0].z + 2.9, lk ? SG_WIP : '#7fb8e0', LO);
+    else B(-lw, vb - 3.2, zt, lw, vb + 0.6, zt + 3.3, lk ? SG_WIP : '#7fb8e0', LO);
   }
   // tribune d'honneur : loges vitrées, tribune de presse, espace VIP, bancs de touche
   if (dir === 'ouest') {
@@ -8958,6 +10033,37 @@ function sgBuild(sp, T) {
   const TR = Object.fromEntries(S.tribunes.map((t) => [t.k, t])), backs = {};
   backs.ouest = sgStand(M, TR.ouest, 'ouest', 56, 41.5, C); backs.est = sgStand(M, TR.est, 'est', 56, 41.5, C);
   backs.nord = sgStand(M, TR.nord, 'nord', 35, 66.5, C); backs.sud = sgStand(M, TR.sud, 'sud', 35, 66.5, C);
+  // les quatre angles : construits (gradins en quart de cercle) ou terrain vague cliquable
+  const mien = club.id === (typeof W !== 'undefined' && W && W.my ? W.my.club : -1);
+  for (const [ck, sx, sy, a1, a2] of [['no', -1, -1, 'nord', 'ouest'], ['ne', -1, 1, 'nord', 'est'], ['so', 1, -1, 'sud', 'ouest'], ['se', 1, 1, 'sud', 'est']]) {
+    const co = (S.coins && S.coins[ck]) || { etages: 0 }, wk = S.travaux.find((w) => w.tribune === ck), et = co.etages + (wk ? 1 : 0);
+    const ZC = { zone: 'coin:' + ck }, cx = sx * 56, cy = sy * 35, seg = 6;
+    const P = (th, r, z) => [cx + sx * Math.cos(th) * r, cy + sy * Math.sin(th) * r, z];
+    const arc = (r0, r1, z0, z1, col, o, th0, th1) => { for (let i = 0; i < seg; i++) { let ta = (th0 || 0) + ((th1 || Math.PI / 2) - (th0 || 0)) * i / seg, tb = (th0 || 0) + ((th1 || Math.PI / 2) - (th0 || 0)) * (i + 1) / seg; if (sx * sy < 0) [ta, tb] = [tb, ta]; sgHexa(M, [P(ta, r0, z0), P(tb, r0, z0), P(tb, r1, z0), P(ta, r1, z0), P(ta, r0, z1), P(tb, r0, z1), P(tb, r1, z1), P(ta, r1, z1)], col, o); } };
+    if (!et) { if (mien) arc(8.5, 22, -0.02, 0.25, '#4a5059', ZC); continue; }
+    let r0 = 8.5, z0 = 0.9, top = 0;
+    for (let k = 0; k < et; k++) {
+      const wip = wk && k === et - 1, rows = k === 0 ? 15 : 12, rise = k === 0 ? 0.42 : 0.57, dep = 0.82;
+      if (k > 0) { r0 -= 3.5; z0 = top + 3.4; arc(r0 - 0.5, r0, z0 - 2.6, z0 + 0.9, wip ? SG_WIP : '#272b33', ZC); }
+      for (let r = 0; r < rows; r++) {
+        const a = r0 + r * dep, zr = z0 + (r + 1) * rise, zb = k === 0 ? 0 : zr - 1.0;
+        arc(a, a + dep, zb, zr, wip ? SG_WIP : sgMix('#c3c7cd', '#8d939c', 0.15 + (r % 2) * 0.08), { zone: 'coin:' + ck, under: '#555b64' });
+        if (!wip) { arc(a + 0.16, a + 0.58, zr, zr + 0.4, sgMix(clubCol, '#6b6f76', 0.25), ZC); for (let i = 0; i < 9; i++) if (rnd() < fill) { const th = (i + 0.5) / 9 * Math.PI / 2, q = P(th, a + 0.38, zr + 0.4); sgBox(M, q[0] - 0.3, q[1] - 0.3, q[2], q[0] + 0.3, q[1] + 0.3, q[2] + 0.6, pal[Math.floor(rnd() * pal.length)], ZC); } }
+      }
+      top = z0 + rows * rise; r0 = r0 + rows * dep;
+    }
+    arc(r0, r0 + 1, 0, top + 1.2, '#a7acb3', { zone: 'coin:' + ck, win: true, winEmi: 0.12 });
+    if ((TR[a1].toit && TR[a2].toit) || S.ferme) arc(6, r0 + 1.5, top + 5.5, top + 5.95, '#e3e6ea', { zone: 'coin:' + ck, under: '#6a7079' });
+  }
+  // toit intégral : couronne au-dessus des tribunes et toit rétractable (laissé entrouvert pour voir le terrain)
+  const ttW = S.travaux.some((w) => w.k === 'toitTotal');
+  if (S.ferme || ttW) {
+    const zr = Math.max(...Object.values(backs).map((b) => b.top)) + 9, TZ = { zone: 'eq:toitTotal' }, col = ttW ? SG_WIP : '#dfe4ea';
+    for (let x = -84; x <= 84; x += 12) sgBeam(M, [x, -62, zr], [x, 62, zr], 0.9, ttW ? '#e08a10' : '#c9ced5', TZ);
+    for (const y of [-62, 62]) sgBeam(M, [-86, y, zr], [86, y, zr], 1.2, ttW ? '#e08a10' : '#c9ced5', TZ);
+    if (!ttW) for (const s2 of [-1, 1]) sgBox(M, s2 > 0 ? 34 : -86, -62, zr + 0.6, s2 > 0 ? 86 : -34, 62, zr + 1.1, col, { zone: 'eq:toitTotal', under: '#7a818a' });
+    for (const [x, y] of [[-86, -62], [86, -62], [-86, 62], [86, 62]]) sgBeam(M, [x, y, 0], [x, y, zr + 1], 1.6, '#8f969f', TZ);
+  }
   // projecteurs aux angles : mât et rampe de lampes tournée vers le terrain
   const eclW = S.travaux.some((w) => w.k === 'eclairage'), lv = S.eclairage || 1, mh = 26 + lv * 5;
   for (const [x, y] of [[-80, -60], [80, -60], [-80, 60], [80, 60]]) {
@@ -9016,8 +10122,8 @@ function sgBuild(sp, T) {
     if (!wip) { sgBox(M, x - w, y - 9, h, x + w, y - 8.6, h + 0.8, '#cfd3d8', Z); sgBox(M, x - w, y + 8.6, h, x + w, y + 9, h + 0.8, '#cfd3d8', Z); sgBox(M, x - w * 0.3, y - 3, h, x + w * 0.2, y + 3, h + 1.6, '#9aa0a8', Z); sgBox(M, x - w, y - 9.2, h - 1.2, x + w, y - 9.0, h - 0.5, clubCol, { zone: z, emi: 0.3 }); }
   }
   // chantiers du stade : une grue à côté
-  const anchor = { ouest: [0, -96, 0], est: [0, 96, 0], nord: [-112, 0, 0], sud: [112, 0, 0], loges: [20, -92, 0], vip: [-30, -98, 0], presse: [40, -92, 0], eclairage: [-92, -72, 0], ecran: [-92, 62, 0], fanzone: [100, -120, 0] };
-  for (const wk of S.travaux) { const key = wk.tribune || wk.k, a = anchor[key]; if (a) cranes.push([a, [0, 0, 0], wk.tribune || 'eq:' + wk.k]); }
+  const anchor = { ouest: [0, -96, 0], est: [0, 96, 0], nord: [-112, 0, 0], sud: [112, 0, 0], no: [-100, -82, 0], ne: [-100, 82, 0], so: [100, -82, 0], se: [100, 82, 0], toitTotal: [60, -110, 0], loges: [20, -92, 0], vip: [-30, -98, 0], presse: [40, -92, 0], eclairage: [-92, -72, 0], ecran: [-92, 62, 0], fanzone: [100, -120, 0] };
+  for (const wk of S.travaux) { const key = wk.tribune || wk.k, a = anchor[key]; if (a) cranes.push([a, [0, 0, 0], wk.tribune ? (RM.COINS && RM.COINS[wk.tribune] ? 'coin:' + wk.tribune : wk.tribune) : 'eq:' + wk.k]); }
   const seen = new Set(); for (const [a, to, z] of cranes) { const id = a.join(','); if (seen.has(id)) continue; seen.add(id); sgCrane(M, a, to, z); }
   // arbres en bordure
   for (let i = 0; i < 90; i++) {
@@ -9165,7 +10271,7 @@ function sgLabels(ov, VP, Wd, H, dpr) {
   const L = {};
   for (const [z, b] of Object.entries(SG.box)) { if (z === 'in:terrain' || z === 'eq:loges' || z === 'eq:vip' || z === 'eq:presse' || z === 'eq:eclairage') continue; L[z] = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[5] + 3]; }
   if (['eq:loges', 'eq:vip', 'eq:presse', 'eq:eclairage'].includes(ST3.sel) && SG.box[ST3.sel]) { const b = SG.box[ST3.sel]; L[ST3.sel] = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[5] + 3]; }
-  const wipOf = (k) => (k.startsWith('in:') ? !!(W.my.infra[k.slice(3)] || {}).chantier : W.my.stade.travaux.some((tw) => tw.tribune === k || 'eq:' + tw.k === k));
+  const wipOf = (k) => (k.startsWith('in:') ? !!(W.my.infra[k.slice(3)] || {}).chantier : W.my.stade.travaux.some((tw) => tw.tribune === k || 'coin:' + tw.tribune === k || 'eq:' + tw.k === k));
   const order = Object.keys(L).sort((a, b) => ((b === ST3.sel) * 4 + wipOf(b) * 2 + !b.includes(':')) - ((a === ST3.sel) * 4 + wipOf(a) * 2 + !a.includes(':')));
   ctx.font = '600 11px -apple-system, Inter, sans-serif'; ctx.textAlign = 'center'; const boxes = [];
   for (const k of order) {
