@@ -8859,7 +8859,7 @@ window.PHOTOS = {};
     return out;
   };
   const cc0 = RM.changerClub;
-  if (cc0) RM.changerClub = (W, clubId, t) => { const old = W.my.club, r = cc0(W, clubId, t); r.fils = RM.filsSuivent(W, old); if (r.fils.length) RM.mail(W, 'Vie privée', 'Ta famille', `${r.fils.join(' et ')} ${r.fils.length > 1 ? 'te suivent' : 'te suit'}`, `${r.fils.join(' et ')} ${r.fils.length > 1 ? 'quittent' : 'quitte'} ${RM.club(W, old).nom} pour jouer avec toi.`); return r; };
+  if (cc0) RM.changerClub = (W, clubId, t) => { const old = W.my.club, monClub = W.my.proprio === old, r = cc0(W, clubId, t); r.fils = monClub ? [] : RM.filsSuivent(W, old); /* dans mon propre club, mes fils restent */ if (r.fils.length) RM.mail(W, 'Vie privée', 'Ta famille', `${r.fils.join(' et ')} ${r.fils.length > 1 ? 'te suivent' : 'te suit'}`, `${r.fils.join(' et ')} ${r.fils.length > 1 ? 'quittent' : 'quitte'} ${RM.club(W, old).nom} pour jouer avec toi.`); return r; };
   const fc0 = RM.fonderClub;
   RM.fonderClub = (W, o) => { const old = W.my.club, r = fc0(W, o); r.fils = RM.filsSuivent(W, old); if (r.fils.length) RM.mail(W, 'Vie privée', 'Ta famille', `${r.fils.join(' et ')} ${r.fils.length > 1 ? 'te suivent' : 'te suit'} dans ton club`, `${r.fils.join(' et ')} ${r.fils.length > 1 ? 'laissent' : 'laisse'} ${RM.club(W, old).nom} pour l'aventure de ${r.club.nom}, quitte à gagner bien moins.`); return r; };
   // passer du temps avec lui renforce un peu l'attachement
@@ -9106,10 +9106,54 @@ window.PHOTOS = {};
     y.statut = y.statut || 'Espoir';
     y.contrat = { fin: W.season.year + 4, salaire: 8 };
     W.players[y.id] = y; W.my.know[y.id] = 100;
-    k.yid = y.id; k.etape = 'fonde'; k.sport = `Équipe de ${c.nom}`; k.lien = clamp(k.lien + 4, 0, 100);
+    k.yid = y.id; k.etape = 'fonde'; k.sport = c.nom; k.lien = clamp(k.lien + 4, 0, 100);
     if (k.affect != null) k.affect = clamp(k.affect + 3, 0, 100);
     RM.news(W, 'Presse locale', `Le fils du fondateur signe à ${c.nom}`, `${k.prenom} ${W.my.manager.nom}, ${k.age} ans, rejoint ${c.nom}, le club fondé par son père.`, 'presse');
     return `${k.prenom} ${W.my.manager.nom} rejoint ${c.nom} (${RM.POSTES[y.poste].toLowerCase()}). Il jouera avec les seniors dès cette saison.`;
+  };
+})(globalThis.RM);
+
+// ---------- « Rejoins mon club » : demander à un fils déjà joueur de venir dans mon club ----------
+// Mon club = le club que je possède (fondé). L'attachement familial décide : à 90 et plus, il lâche tout
+// (son club, son salaire, son niveau de jeu) ; en dessous, sa carrière pèse dans la balance.
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  RM.monClubPourFils = (W) => RM.clubFonde(W) || (W.my.proprio && W.my.proprio === W.my.club ? RM.myClub(W) : null);
+  RM.rejoindrePossible = (W, k) => {
+    const p = k && k.yid && W.players[k.yid], c = RM.monClubPourFils(W);
+    if (!p || !c || p.retraite || p.club === c.id) return null;
+    return { p, c, deja: k.demRejoindre === W.season.year };
+  };
+  RM.chanceRejoindre = (W, k) => {
+    const x = RM.rejoindrePossible(W, k); if (!x) return 0;
+    const a = (k.affect != null ? k.affect : 70) / 100;
+    if (a >= 0.9) return 1;
+    // l'écart de niveau entre son club et le mien freine (un joueur de Division 1 qui descend en Fédérale)
+    const cur = x.p.club ? RM.club(W, x.p.club) : null, ecart = cur ? Math.max(0, (cur.force || 50) - (x.c.force || 30)) : 0;
+    return clamp(Math.pow(a, 1.6) - ecart / 120, 0.02, 0.97);
+  };
+  const act0 = RM.kidAct;
+  RM.kidAct = (W, kid, a) => {
+    if (a !== 'rejoindre') return act0(W, kid, a);
+    const k = W.my.vie.enfants.find((x) => x.id === kid), x = RM.rejoindrePossible(W, k);
+    if (!x) return 'Pas possible pour le moment.';
+    if (x.deja) return `${k.prenom} t'a déjà répondu cette saison. Redemande-lui la saison prochaine.`;
+    const ch = RM.chanceRejoindre(W, k), { p, c } = x, old = p.club ? RM.club(W, p.club) : null;
+    k.demRejoindre = W.season.year;
+    if (!RM.chance(ch)) {
+      k.affect = clamp((k.affect || 60) - 2, 0, 100);
+      return `${k.prenom} : « Papa, je t'aime, mais ma carrière est à ${old ? old.nom : 'ailleurs'} pour l'instant. » Il refuse (environ ${Math.round(ch * 100)} % de chances).`;
+    }
+    // il accepte un salaire à la mesure de mon club (un club de Fédérale ne paie pas comme la Division 1)
+    const sal = Math.max(3, Math.min(RM.chancesAncien ? RM.chancesAncien(W, p, 10, true).sal : 10, Math.round(RM.capDiv(c.div) * 0.12)));
+    if (p.prete) p.prete = null;
+    p.jeune = null;
+    RM.transfer(W, p, c.id, { fin: W.season.year + 4, salaire: sal, prime: 0, debut: W.season.year }, 'Cadre');
+    p.moral = clamp((p.moral || 60) + 10, 0, 100); W.my.know[p.id] = 100;
+    k.etape = c.id === W.my.club ? 'pro' : 'fonde'; k.sport = c.nom; k.affect = clamp((k.affect || 60) + 2, 0, 100);
+    RM.news(W, 'Presse', `${RM.nm(p)} rejoint le club de son père`, `${old ? `Il quitte ${old.nom} pour` : 'Il rejoint'} ${c.nom}${old && old.div < c.div ? `, quitte à descendre en ${RM.DIV_LIGUE[c.div] || 'division inférieure'}` : ''}. Un choix de cœur.`, 'transferts');
+    return `${k.prenom} accepte ! ${old ? `Il se libère de ${old.nom} et ` : 'Il '}rejoint ${c.nom} (${RM.fk(sal)} par an, jusqu'en ${W.season.year + 4}).`;
   };
 })(globalThis.RM);
 
@@ -10144,7 +10188,7 @@ S.joueur = (id) => {
       <div class="mut tiny">Le statut fixe ses attentes de temps de jeu. Le rétrograder le vexe.</div></div>
       <div class="card"><h3>Entretien individuel</h3>${can ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" onclick="talk(${p.id},'encourager')">Encourager</button><button class="btn" onclick="talk(${p.id},'exiger')">Exiger plus</button><button class="btn" onclick="talk(${p.id},'rassurer')">Le rassurer sur sa place</button></div>` : `<div class="mut small">Dernier entretien le ${RM.fdate(p.dernierEntretien)}. Prochain possible dans ${14 - RM.daysBetween(p.dernierEntretien, W.date)} jours.</div>`}
       <h3 style="margin-top:14px">Contrat</h3><div class="small">Jusqu'en juin ${p.contrat.fin} · ${fk(p.contrat.salaire)} / an${p.contrat.prime ? ' + prime de match ' + p.contrat.prime + ' k€' : ''}</div>
-      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" onclick="offerModal(${p.id})">Prolonger</button><button class="btn" onclick="doListe(${p.id})">${p.liste ? 'Retirer de la liste des transferts' : 'Mettre sur la liste des transferts'}</button>${p.age <= 23 && !p.prete ? `<button class="btn" onclick="doLoan(${p.id})">Prêter en Division 2</button>` : ''}<button class="btn warn" onclick="confirmLiberer(${p.id})">Libérer</button></div></div></div>`;
+      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn pri" onclick="offerModal(${p.id})">Prolonger</button><button class="btn" onclick="doListe(${p.id})">${p.liste ? 'Retirer de la liste des transferts' : 'Mettre sur la liste des transferts'}</button>${p.age <= 23 && !p.prete ? `<button class="btn" onclick="doLoan(${p.id})">Prêter…</button>` : ''}<button class="btn warn" onclick="confirmLiberer(${p.id})">Libérer</button></div></div></div>`;
   } else {
     const inS = W.my.shortlist.includes(p.id);
     body = `<div class="grid g2"><div class="card"><h3>Ce que sait ta cellule</h3>${bar(k, 100, 'var(--teal)')}<div class="mut small">Connaissance : ${Math.round(k)} %. Plus elle est haute, plus les fourchettes sont justes. Une mission d'observation la fait monter.</div>
@@ -10834,6 +10878,9 @@ S.vie = () => {
     if (!p && k.age >= 15 && k.etape !== 'autre') acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'centre')">Centre de formation</button>`);
     if (!p && k.age >= 15 && k.etape !== 'autre' && RM.clubFonde(W)) acts.push(`<button class="btn sm" onclick="kidAct(${k.id},'fonde')">Rejoindre ${esc(RM.clubFonde(W).nom)}</button>`);
     if (p && p.jeune && p.age >= 18) acts.push(`<button class="btn pri sm" onclick="kidAct(${k.id},'pro')">Contrat pro</button>`);
+    { const x = RM.rejoindrePossible(W, k);
+      if (x) { const ch = RM.chanceRejoindre(W, k); acts.push(`<button class="btn pri sm" ${x.deja ? 'disabled' : ''} title="${x.deja ? 'Déjà demandé cette saison' : 'Chances : environ ' + Math.round(ch * 100) + ' %'}" onclick="kidAct(${k.id},'rejoindre')">Lui demander de rejoindre ${esc(x.c.nom)}${x.deja ? '' : ` <span style="opacity:.75">· ${ch >= 1 ? 'il dira oui' : Math.round(ch * 100) + ' %'}</span>`}</button>`); }
+      if (p && p.club === W.my.club && !p.jeune && !p.prete && RM.clubFonde(W)) acts.push(`<button class="btn sm" onclick="pretModal(${p.id},'fonde')">Le prêter à ${esc(RM.clubFonde(W).nom)}</button>`); }
     if (p) acts.push(`<button class="btn sm" onclick="fiche(${p.id})">Sa fiche joueur</button>`);
     const path = ['autre', 'ecole', 'pole', 'centre', 'espoirs', 'pro'], idx = path.indexOf(k.etape === 'fonde' ? 'pro' : k.etape);
     return `<div class="card kidcard ${p ? 'kid' : ''}"><div class="row" style="gap:12px">${p ? avatar(p, 54) : k.age < 4 ? '<span class="kidav">👶</span>' : avatar(RM.kidFigure(W, k), 54, { noPhoto: true })}<div style="flex:1"><div style="font-weight:650;font-size:16px">${esc(k.prenom)} <span class="mut small">${k.age} an${k.age > 1 ? 's' : ''}</span></div><div class="mut small">${esc(k.sport)}${k.etape !== 'autre' && k.age >= 6 ? ' · ' + esc(RM.POSTES[k.poste] || '') + ((k.postes2 || []).length ? ' (aussi ' + esc(k.postes2.map((q) => (RM.POSTES[q] || q).toLowerCase()).join(', ')) + ')' : '') : ''}</div>${(k.selections || []).length ? `<div class="tiny" style="color:var(--gold)">${ic('star', 12)} Sélectionné : ${esc(k.selections.join(', '))}</div>` : ''}</div>
