@@ -5323,6 +5323,65 @@ window.PHOTOS = {};
   RM.boutiqueAnnuelle = (W) => RM.sum(Object.values(RM.ventesBoutique(W))) * 12.8;
 })(globalThis.RM);
 
+// ---------- Produits dérivés créés par le joueur : type, couleurs, logo, texte, prix ----------
+(function (RM) {
+  'use strict';
+  const { clamp } = RM;
+  // [clé, nom, coût de fabrication par article (€), prix de référence (€), part de la demande, coût de lancement (k€)]
+  RM.TYPES_PERSO = [['tshirt', 'T-shirt supporter', 7, 25, 0.07, 4], ['sweat', 'Sweat à capuche', 18, 60, 0.06, 6], ['casquette', 'Casquette', 5, 22, 0.05, 3],
+    ['bonnet', 'Bonnet à pompon', 4, 18, 0.05, 3], ['echarpe', 'Écharpe', 5, 20, 0.06, 3], ['mug', 'Mug', 3, 12, 0.04, 2], ['gourde', 'Gourde', 4, 18, 0.03, 3],
+    ['ballon', 'Mini-ballon', 4, 15, 0.04, 3], ['peluche', 'Peluche mascotte', 6, 25, 0.04, 5], ['drapeau', 'Drapeau', 3, 15, 0.03, 2]];
+  RM.LOGO_POS = { centre: 'Au centre', coeur: 'Côté cœur', cote: 'Sur le côté', aucun: 'Sans logo' };
+  RM.typePerso = (k) => RM.TYPES_PERSO.find((x) => x[0] === k);
+  RM.persoListe = (W) => { const M = RM.marqueInit(W); M.perso = M.perso || []; return M.perso; };
+  const baseMois = (W) => { const c = RM.myClub(W); return (W.my.fans * 1.1 + c.rep * 0.3) * (1 + 0.12 * RM.il(W, 'boutique')) / 0.69; };
+  // prévision : bénéfice net par mois (k€), articles vendus par mois, et pourquoi
+  RM.prevPerso = (W, p, base) => {
+    const T = RM.typePerso(p.type); if (!T) return { v: 0, unites: 0, fx: [] };
+    const [, , cout, ref, part] = T, c = RM.myClub(W), prix = Math.max(1, +p.prix || ref), r = prix / ref;
+    const vol = clamp(Math.pow(r, -1.4), 0.1, 3), marge = (prix - cout) / (ref - cout);
+    const dc = Math.min(RM.colDist(p.col, c.col), RM.colDist(p.col, c.col2)), fxCol = dc < 0.2 ? 1.15 : dc < 0.4 ? 1 : 0.85;
+    const fxLogo = { centre: 1.1, coeur: 1.05, cote: 1, aucun: 0.8 }[p.logo] || 1, fxTxt = p.texte ? 1.05 : 1;
+    const memes = RM.persoListe(W).filter((x) => x.actif && x.type === p.type && x.id !== p.id).length, fxCanni = 1 / Math.sqrt(1 + memes);
+    const mois = p.lance ? Math.max(0, (Date.parse(W.date) - Date.parse(p.lance)) / 2.6e9) : 0, fxNew = 1 + 0.3 * Math.max(0, 1 - mois / 4);
+    const v = (base == null ? baseMois(W) : base) * part * vol * marge * fxCol * fxLogo * fxTxt * fxCanni * fxNew;
+    const fx = [];
+    fx.push(fxCol > 1 ? 'Aux couleurs du club : les supporters adorent.' : fxCol < 1 ? 'Couleurs éloignées de celles du club : moins de ventes.' : 'Couleurs proches du club.');
+    if (p.logo === 'aucun') fx.push('Sans logo, le produit se vend moins.');
+    if (memes) fx.push(`${memes} autre${memes > 1 ? 's' : ''} produit${memes > 1 ? 's' : ''} du même type en vente : ils se partagent les acheteurs.`);
+    if (r > 1.25) fx.push('Prix élevé : peu de ventes.'); else if (r < 0.8) fx.push('Prix bas : beaucoup de ventes, peu de marge.');
+    if (prix <= cout) fx.push('Prix sous le coût de fabrication : chaque vente fait perdre de l\'argent.');
+    return { v, unites: prix > cout ? Math.round(v * 1000 / (prix - cout)) : Math.round(vol * part * 2000), fx, cout, ref };
+  };
+  RM.creerPerso = (W, o) => {
+    const T = RM.typePerso(o.type); if (!T) return 'Choisis un type de produit.';
+    const L = RM.persoListe(W);
+    const p = { id: ++W.ids.s, type: o.type, nom: String(o.nom || T[1]).slice(0, 40), col: o.col || RM.myClub(W).col, col2: o.col2 || RM.myClub(W).col2, logo: RM.LOGO_POS[o.logo] ? o.logo : 'centre', texte: String(o.texte || '').slice(0, 18), prix: clamp(Math.round(+o.prix || T[3]), 1, 500), actif: true, lance: W.date, vendus: 0 };
+    L.push(p); RM.depense(W, T[5]);
+    RM.news(W, 'Presse locale', `${RM.myClub(W).nom} sort un nouveau produit`, `« ${p.nom} » arrive en boutique à ${p.prix} €.`, 'club');
+    return `« ${p.nom} » est en vente (${RM.fk(T[5])} de conception et de fabrication du premier lot).`;
+  };
+  RM.modifierPerso = (W, id, o) => {
+    const p = RM.persoListe(W).find((x) => x.id === id); if (!p) return '';
+    if (o.prix != null) p.prix = clamp(Math.round(+o.prix), 1, 500);
+    if (o.actif != null) p.actif = !!o.actif;
+    return p.actif ? `« ${p.nom} » : ${p.prix} €.` : `« ${p.nom} » est retiré de la vente.`;
+  };
+  const vb0 = RM.ventesBoutique;
+  RM.ventesBoutique = (W) => {
+    const out = vb0(W), base = baseMois(W) * (W.date.slice(5, 7) === '01' ? 1.8 : 1);
+    for (const p of RM.persoListe(W)) if (p.actif) out['perso:' + p.id] = RM.prevPerso(W, p, base).v;
+    return out;
+  };
+  const bm0 = RM.boutiqueMois;
+  RM.boutiqueMois = (W) => {
+    const base = baseMois(W);
+    for (const p of RM.persoListe(W)) if (p.actif) p.vendus = (p.vendus || 0) + RM.prevPerso(W, p, base).unites;
+    return bm0(W);
+  };
+})(globalThis.RM);
+
+
 </script>
 <script>
 // Communication du club : abonnés sur les réseaux, médias du club (community manager, web-TV, podcast,
@@ -5436,7 +5495,9 @@ window.PHOTOS = {};
   const wk0 = RM.weeklyPlus;
   RM.weeklyPlus = (W) => { wk0(W); RM.comWeekly(W); };
   // les abonnés font un peu monter la valeur des partenariats et les ventes de la boutique
-  RM.comBonus = (W) => Math.min(0.12, (RM.comInit(W).abonnes - 150) / 3000);
+  // visibilité : les abonnés au-delà de 150 k rendent les partenaires plus généreux, la boutique plus vendeuse et le stade plus rempli
+  RM.comBonus = (W) => Math.min(0.2, (RM.comInit(W).abonnes - 150) / 2400);
+  if (RM.demande) { const dm0 = RM.demande; RM.demande = (W, fx) => dm0(W, fx) * (1 + 0.6 * Math.max(0, RM.comBonus(W))); }
   if (RM.potPartenaires) { const pp = RM.potPartenaires; RM.potPartenaires = (W) => pp(W) * (1 + Math.max(0, RM.comBonus(W))); }
   if (RM.ventesBoutique) { const vb = RM.ventesBoutique; RM.ventesBoutique = (W) => { const v = vb(W), f = 1 + RM.comBonus(W); for (const k in v) v[k] *= f; return v; }; }
 
@@ -7214,9 +7275,9 @@ window.PHOTOS = {};
   const isB = (W) => RM.myDiv(W) >= 3;
   const D = (W) => RM.DIVS[RM.myDiv(W)] || RM.DIVS[6];
   const capOf0 = RM.capOf; RM.capOf = (W) => isB(W) ? D(W).cap : capOf0(W);
-  const fct0 = RM.fonctionnement; RM.fonctionnement = (W) => isB(W) ? Math.round((60 + RM.myClub(W).rep * 4.5) * D(W).eco / 0.45) : fct0(W);
+  const fct0 = RM.fonctionnement; RM.fonctionnement = (W) => isB(W) ? Math.round((60 + RM.myClub(W).rep * 4.5) * D(W).eco / 0.45 * 0.45) : fct0(W);
   const tv0 = RM.tvMensuel; RM.tvMensuel = (W) => isB(W) ? D(W).tv : tv0(W);
-  if (RM.potPartenaires) { const pp0 = RM.potPartenaires; RM.potPartenaires = (W) => isB(W) ? (3500 + RM.myClub(W).rep * 55) * D(W).eco / 0.45 * (0.85 + W.my.fans / 200) : pp0(W); }
+  if (RM.potPartenaires) { const pp0 = RM.potPartenaires; RM.potPartenaires = (W) => isB(W) ? (3500 + RM.myClub(W).rep * 55) * D(W).eco / 0.45 * 2.8 * (0.85 + W.my.fans / 200) : pp0(W); }
   const ds0 = RM.demandeSalaire; RM.demandeSalaire = (W, p) => isB(W) ? Math.max(1, Math.round(ds0(W, p) * D(W).salaire / Math.max(0.6, 1))) : ds0(W, p);
   if (RM.salaireCoach) { const sc0 = RM.salaireCoach; RM.salaireCoach = (W) => isB(W) ? Math.max(2, Math.round(8 * D(W).eco / 0.45 * (0.8 + (W.my.manager.rep || 55) / 250) * 10) / 10) : sc0(W); }
 
@@ -7233,7 +7294,10 @@ window.PHOTOS = {};
 
   // Dans les divisions amateurs, le staff est à temps partiel, les déplacements sont en bus et l'entretien coûte peu.
   const FRAIS_BAS = ['Salaires du staff', 'Charges sociales', 'Formation', 'Entretien des installations', 'Déplacements', 'Frais médicaux'];
-  RM.kFraisBas = (W) => clamp(D(W).eco / 0.45 * 1.5, 0.05, 0.8);
+  const REC_BAS = ['Boutique et produits dérivés', 'Hospitalités', 'Événements au stade'];
+  RM.kRecettesBas = (W) => clamp(D(W).eco / 0.45 * 2, 0.15, 1);
+  RM.subventionsBas = (W) => Math.round(D(W).eco / 0.2 * 66);
+  RM.kFraisBas = (W) => clamp(D(W).eco / 0.45 * 0.55, 0.04, 0.6);
   const cm0 = RM.closeMonth;
   RM.closeMonth = (W) => {
     // le mois qui se termine appartenait à l'ancien club : on ne le facture pas au club qu'on vient de fonder
@@ -7243,12 +7307,21 @@ window.PHOTOS = {};
     const M = W.my.mois[W.my.mois.length - 1]; if (!M) return;
     const k = RM.kFraisBas(W); let rendu = 0;
     for (const cat of FRAIS_BAS) { const v = M.dep[cat] || 0, nv = Math.round(v * k); rendu += v - nv; M.dep[cat] = nv; }
+    // les espoirs sous contrat touchent des indemnités à la mesure de la division
+    const yj = RM.sum(RM.youth(W).map((y) => (y.contrat && y.contrat.salaire) || 0)) / 12 * (1 - D(W).salaire);
+    if (yj > 0 && M.dep['Salaires des joueurs']) { const nv = Math.max(0, Math.round(M.dep['Salaires des joueurs'] - yj)); rendu += M.dep['Salaires des joueurs'] - nv; M.dep['Salaires des joueurs'] = nv; }
+    // recettes de stade et de boutique à l'échelle d'un club amateur ; subventions des collectivités locales
+    const kr = RM.kRecettesBas(W);
+    for (const cat of REC_BAS) { const v = M.rev[cat] || 0, nv = Math.round(v * kr); rendu -= v - nv; M.rev[cat] = nv; }
+    const sub = RM.subventionsBas(W); M.rev['Subventions des collectivités'] = sub; rendu += sub;
     M.net += rendu; W.my.cash = Math.round(W.my.cash + rendu); M.cash = W.my.cash;
   };
   const bp0 = RM.budgetPrevu;
   RM.budgetPrevu = (W) => {
     const b = bp0(W); if (!isB(W)) return b;
     const k = RM.kFraisBas(W); for (const c of ['Staff', 'Formation']) if (b.dep[c]) b.dep[c] = Math.round(b.dep[c] * k);
+    const kr = RM.kRecettesBas(W); for (const c of Object.keys(b.rev)) if (/Boutique|Hospitalit|Événements/.test(c)) b.rev[c] = Math.round(b.rev[c] * kr);
+    b.rev['Subventions des collectivités'] = RM.subventionsBas(W) * 12;
     b.net = RM.sum(Object.values(b.rev)) - RM.sum(Object.values(b.dep)); return b;
   };
 
@@ -8302,13 +8375,14 @@ window.PHOTOS = {};
   }
 
   // ---------- Le club où l'on investit sans l'entraîner ----------
-  const REV = { 1: 14000, 2: 4200, 3: 1500, 4: 520, 5: 190, 6: 80 }, FIXE = { 1: 6000, 2: 1800, 3: 600, 4: 200, 5: 70, 6: 30 };
+  const REV = { 1: 14000, 2: 5000, 3: 2300, 4: 850, 5: 340, 6: 200 }, FIXE = { 1: 6000, 2: 1800, 3: 600, 4: 200, 5: 70, 6: 30 };
   RM.capDiv = (d) => d >= 3 ? RM.DIVS[d].cap : d === 2 ? 5500 : 11000;
   const baseForce = (W, d) => d >= 3 ? (RM.DIVS[d].force[0] + RM.DIVS[d].force[1]) / 2 : RM.avg(W.clubs.filter((c) => c.div === d).map((c) => c.force)) - 2;
   RM.forceInvest = (W, c) => {
     const I = c.investi; if (!I) return c.force;
     const ratio = I.budget / RM.capDiv(c.div), coach = (I.coach.niv - 10) * 0.35, b = clamp((ratio - 0.7) * 6, -4, 8);
-    return r1(baseForce(W, c.div) + coach + b - (I.tresor < 0 ? 3 : 0));
+    const lv = RM.leviersInvest ? RM.leviersInvest(c) : { billets: 1 }, pub = RM.INVEST_LEVIERS ? RM.INVEST_LEVIERS.billets.force[lv.billets] : 0;
+    return r1(baseForce(W, c.div) + coach + b + pub - (I.tresor < 0 ? 3 : 0));
   };
   RM.creerClubInvest = (W, o) => {
     const d = 6, L = W.clubs.filter((c) => c.div === d).sort((a, b) => a.force - b.force);
@@ -8337,9 +8411,30 @@ window.PHOTOS = {};
     m.argent = r1(m.argent - montant); c.investi.tresor = r1(c.investi.tresor + montant); c.force = RM.forceInvest(W, c);
     return `${RM.fk(montant)} versés à ${c.nom}.`;
   };
+  // Leviers commerciaux du club où j'investis : billetterie, boutique (produits dérivés), prospection de partenaires
+  RM.INVEST_LEVIERS = {
+    billets: { nom: 'Prix des billets', niv: ['Bas (stade plein, ambiance)', 'Normal', 'Élevé (plus par place, tribunes moins pleines)'], rec: [0.9, 1, 1.08], force: [0.8, 0, -0.6], cout: [0, 0, 0] },
+    boutique: { nom: 'Boutique et produits dérivés', niv: ['Aucune', 'Stand les jours de match', 'Boutique au stade', 'Boutique + vente en ligne'], rec: [1, 1.12, 1.25, 1.4], cout: [0, 0.04, 0.08, 0.13] },
+    partenaires: { nom: 'Prospection de partenaires', niv: ['Aucune', 'Le président démarche', 'Un commercial à mi-temps', 'Un service commercial'], rec: [1, 1.12, 1.24, 1.36], cout: [0, 0.03, 0.09, 0.17] }
+  };
+  RM.leviersInvest = (c) => Object.assign({ billets: 1, boutique: 0, partenaires: 0 }, (c.investi && c.investi.leviers) || {});
+  RM.reglerLevier = (W, k, n) => {
+    const c = RM.club(W, W.my.clubPerso), L = RM.INVEST_LEVIERS[k]; if (!c || !c.investi || !L) return '';
+    c.investi.leviers = Object.assign(RM.leviersInvest(c), { [k]: clamp(n | 0, 0, L.niv.length - 1) });
+    c.force = RM.forceInvest(W, c);
+    const B = RM.bilanInvest(W, c);
+    return `${L.nom} : ${L.niv[c.investi.leviers[k]]}. Solde prévu : ${B.solde >= 0 ? '+' : ''}${RM.fk(B.solde)} par an.`;
+  };
   RM.bilanInvest = (W, c) => {
-    const I = c.investi, E = RM.effetsVille(c.lieu), rev = REV[c.div] * E.partenaires * (0.8 + (c.capacite || 1000) / 10000);
-    return { recettes: Math.round(rev), joueurs: I.budget, coach: Math.round(I.coach.sal * 12), fixes: FIXE[c.div], solde: Math.round(rev - I.budget - I.coach.sal * 12 - FIXE[c.div]) };
+    const I = c.investi, E = RM.effetsVille(c.lieu), Lv = RM.leviersInvest(c), X = RM.INVEST_LEVIERS;
+    const base = REV[c.div] * E.partenaires * (0.8 + (c.capacite || 1000) / 10000);
+    // billets et partenaires de base, puis ce que rapporte chaque levier
+    const billets = base * 0.35 * X.billets.rec[Lv.billets], partBase = base * 0.5, autres = base * 0.15;
+    const boutique = base * (X.boutique.rec[Lv.boutique] - 1), partenaires = partBase * X.partenaires.rec[Lv.partenaires];
+    const coutsLeviers = base * (X.boutique.cout[Lv.boutique] + X.partenaires.cout[Lv.partenaires]);
+    const rev = billets + partenaires + autres + boutique;
+    const detail = { billets: Math.round(billets), partenaires: Math.round(partenaires), boutique: Math.round(boutique), autres: Math.round(autres), coutsLeviers: Math.round(coutsLeviers) };
+    return { recettes: Math.round(rev), joueurs: I.budget, coach: Math.round(I.coach.sal * 12), fixes: FIXE[c.div] + Math.round(coutsLeviers), detail, solde: Math.round(rev - I.budget - I.coach.sal * 12 - FIXE[c.div] - coutsLeviers) };
   };
   const vm0 = RM.vieMois;
   RM.vieMois = (W) => {
@@ -9331,6 +9426,40 @@ window.PHOTOS = {};
   };
 })(globalThis.RM);
 
+// ---------- Nouvelle partie : commencer avec n'importe quel club français (Division 1 à Fédérale 3) ----------
+(function (RM) {
+  'use strict';
+  const ngX = RM.newGame;
+  RM.newGame = (o) => {
+    const W = ngX(o);
+    if (!o || o.fonder || o.clubId == null) return W;
+    const old = RM.myClub(W), c = RM.club(W, o.clubId);
+    if (!c || c === old || !(c.div >= 1 && c.div <= 6)) return W;
+    RM.bind(W);
+    if (c.div >= 3) RM.equipBas(W, c);
+    // les jeunes créés pour le club par défaut n'existent que pour moi : on les retire
+    for (const p of Object.values(W.players)) if (p.jeune && p.club === old.id) delete W.players[p.id];
+    RM.changerClub(W, c.id);
+    const m = W.my.manager;
+    m.clubs = [{ s: W.season.year, club: c.id, nom: c.nom }]; m.contrat = null; RM.contratInit(W);
+    if (c.div >= 3) {
+      // un club amateur : partenaires et caisse à sa mesure
+      const pot = RM.potPartenaires(W), eco = (RM.DIVS[c.div] || {}).eco || 0.1;
+      W.my.sponsors.forEach((s, i) => { s.montant = Math.max(5, Math.round(pot * ((RM.SPONSOR_TYPES[i] || [0, 1])[1]) / 10)); });
+      W.my.cash = Math.max(150, Math.round(2500 * eco * 2));
+      // tarifs d'un club amateur
+      const kp = { 3: 2, 4: 1.4, 5: 1.15, 6: 1 }[c.div] || 1;
+      W.my.billets = { populaire: Math.round(6 * kp), laterale: Math.round(8 * kp), centrale: Math.round(10 * kp), premium: Math.round(15 * kp), vip: Math.round(40 * kp), loge: Math.round(300 * kp), abo: Math.round(60 * kp), reduits: 4 };
+    }
+    W.inbox = []; W.news = [];
+    RM.migrate(W); RM.buildSeason(W); RM.setObjective(W);
+    RM.mail(W, 'Président', 'Le président', 'Bienvenue au club', `Bienvenue à ${c.ville || c.nom}. Le groupe reprend l'entraînement aujourd'hui. Nous jouons en <b>${RM.myLeague(W)}</b> et notre objectif pour la saison est : <b>${W.my.board.objectif}</b>. Le budget et l'effectif sont entre tes mains.`, []);
+    RM.mail(W, 'Staff', RM.staffNom(W, 'adjoint'), 'Le point de rentrée', 'L\'effectif est au complet. Regarde la semaine d\'entraînement type, fixe les prix des abonnements avant le 1er août et lance des missions de recrutement pour combler nos manques.', []);
+    return W;
+  };
+})(globalThis.RM);
+
+
 </script>
 <script>
 'use strict';
@@ -9672,20 +9801,31 @@ function quickSim() {
 }
 
 // ---------- Écran titre ----------
-let NG = { club: 0, div: 1, reels: false, ia: 'experimente', prenom: '', nom: '' };
+let NG = { club: 0, div: 1, cid: null, seed: null, reels: false, ia: 'experimente', prenom: '', nom: '' };
+// Nationale et Fédérale : leurs clubs sont tirés à la création du monde ; un monde d'aperçu (même graine) donne la liste exacte
+let NGW = null;
+function ngApercu() {
+  if (!NG.seed) NG.seed = (Date.now() % 1e9) | 0;
+  if (!NGW || NGW.seed !== NG.seed) { const sauve = W; NGW = { seed: NG.seed, W: RM.newGame({ seed: NG.seed, club: 0, manager: { prenom: 'A', nom: 'B' } }) }; W = sauve; }
+  return NGW.W;
+}
 function renderTitle() {
   document.body.classList.add('title');
   $('top').innerHTML = ''; $('side').innerHTML = ''; $('tabbar').innerHTML = ''; menuToggle(false);
   const slots = RM.slots(), db = globalThis.TOP14;
   // Division 1 : index 0-13 de la base ; Division 2 : index 14-29 (même ordre que la création du monde)
   const d2 = RM.PROD2.map(([nom, code, col, col2, capacite, force], i) => ({ nom, nomR: nom, code, codeR: code, col, col2, capacite, force, stade: RM.stadeDe(nom), d2: true }));
-  const clubs = NG.div === 2 ? d2.map((c, i) => [14 + i, c.nom, c]) : db.clubs.map((c, i) => [i, NG.reels ? c.nomR : c.nom, c]);
-  const sel = NG.club >= 14 ? d2[NG.club - 14] : db.clubs[NG.club];
+  const bas = NG.div >= 3 && NG.div <= 6;
+  const clubsBas = bas ? ngApercu().clubs.filter((c) => c.div === NG.div).sort((a, b) => b.force - a.force).map((c) => [c.id, c.nom, Object.assign({}, c, { code: c.court, codeR: c.court, bas: true })]) : [];
+  if (bas && !clubsBas.some(([i]) => i === NG.cid)) NG.cid = clubsBas.length ? clubsBas[0][0] : null;
+  const clubs = bas ? clubsBas : NG.div === 2 ? d2.map((c, i) => [14 + i, c.nom, c]) : db.clubs.map((c, i) => [i, NG.reels ? c.nomR : c.nom, c]);
+  const sel = bas ? (clubsBas.find(([i]) => i === NG.cid) || [0, '', { nom: '', stade: '', capacite: 0, force: 0 }])[2] : NG.club >= 14 ? d2[NG.club - 14] : db.clubs[NG.club];
+  const choisi = (i) => bas ? NG.cid === i : NG.club === i;
   $('main').innerHTML = `<div class="titlewrap">
   <div class="brand"><div class="logo">${ic('shirt', 30)}</div><div><h1>Rugby Manager</h1><div class="mut">Gère un club de la Division 1 ou de Division 2 : effectif, tactique, formation, stade, finances, Coupes d'Europe.</div></div></div>
   <div class="grid g2" style="margin-top:22px">
     <div class="card"><h3>Nouvelle partie</h3>
-      <label class="f">Ton club</label>${segB(String(NG.div), [['1', 'Division 1'], ['2', 'Division 2 (viser la montée)'], ['3', 'Fonder mon club']], 'setNgDiv')}${NG.div === 3 ? ngFonder() : ''}<div style="${NG.div === 3 ? 'display:none' : ''}"><div class="clubgrid" style="margin-top:10px">${clubs.map(([i, nom, c]) => `<button class="clubpick ${NG.club === i ? 'on' : ''}" onclick="NG.club=${i};render()">${crest({ col: c.col, col2: c.col2, court: NG.reels ? c.codeR : c.code }, 30)}<span>${esc(nom)}</span><small>${'★'.repeat(Math.max(1, Math.round((c.force - (c.d2 ? 56 : 64)) / 4)))}</small></button>`).join('')}</div>
+      <label class="f">Ton club</label>${segB(String(NG.div), [['1', 'Division 1'], ['2', 'Division 2'], ['3', 'Nationale'], ['4', 'Fédérale 1'], ['5', 'Fédérale 2'], ['6', 'Fédérale 3'], ['7', 'Fonder mon club']], 'setNgDiv').replace('class="seg"', 'class="seg" style="flex-wrap:wrap"')}${NG.div === 7 ? ngFonder() : ''}<div style="${NG.div === 7 ? 'display:none' : ''}">${bas ? `<div class="mut small" style="margin-top:8px">Un club amateur : petit budget, petit stade, objectif montée. ${NG.div === 3 ? 'La Nationale est l\'antichambre de la Division 2.' : 'Il faudra gravir les divisions une à une jusqu\'en Division 1.'} <a href="#" onclick="NG.seed=null;NG.cid=null;render();return false">Autres clubs</a></div>` : ''}<div class="clubgrid" style="margin-top:10px">${clubs.map(([i, nom, c]) => `<button class="clubpick ${choisi(i) ? 'on' : ''}" onclick="${bas ? 'NG.cid' : 'NG.club'}=${i};render()">${crest({ col: c.col, col2: c.col2, court: NG.reels ? c.codeR : c.code }, 30)}<span>${esc(nom)}</span><small>${'★'.repeat(Math.max(1, Math.min(5, Math.round((c.force - (c.bas ? (RM.DIVS[c.div] || { force: [30] }).force[0] - 2 : c.d2 ? 56 : 64)) / (c.bas ? 2 : 4)))))}</small></button>`).join('')}</div>
       <div class="mut small" style="margin:8px 0 12px">${esc(NG.reels ? sel.nomR : sel.nom)} · ${esc(NG.reels && sel.stadeR ? sel.stadeR : sel.stade)} (${nf(sel.capacite)} places) · force estimée ${sel.force}</div></div>
       <div class="grid g2"><div><label class="f">Ton prénom</label><input class="inp" value="${esc(NG.prenom)}" placeholder="Alex" oninput="NG.prenom=this.value"></div><div><label class="f">Ton nom</label><input class="inp" value="${esc(NG.nom)}" placeholder="Delmont" oninput="NG.nom=this.value"></div></div>
       <label class="f">Niveau des entraîneurs adverses (IA)</label>${segB(NG.ia, [['debutant', 'Débutant'], ['intermediaire', 'Intermédiaire'], ['experimente', 'Expérimenté'], ['expert', 'Expert']], 'setNgIa')}
@@ -9703,7 +9843,7 @@ function renderTitle() {
   </div></div>`;
 }
 function setNgIa(k) { NG.ia = k; render(); }
-function setNgDiv(k) { NG.div = +k; NG.club = NG.div === 2 ? 14 : 0; render(); }
+function setNgDiv(k) { NG.div = +k; NG.club = NG.div === 2 ? 14 : 0; NG.cid = null; render(); }
 let NGF = { nom: '', ville: '', col: '#0f766e', col2: '#ffffff', fortune: 3000, apport: 800 };
 function ngFonder() {
   return `<div class="card flat" style="margin-top:10px;padding:12px"><div class="mut small" style="margin-bottom:8px">Tu crées ton club en Fédérale 3, avec ta fortune personnelle. Objectif : cinq montées jusqu'en Division 1.</div>
@@ -9718,7 +9858,8 @@ function setNgReels(k) { NG.reels = k === 'r'; render(); }
 async function newGame() {
   $('main').innerHTML = '<div class="titlewrap"><h2>Création du monde…</h2><div class="mut">Clubs, effectifs, calendrier, staff.</div></div>';
   await new Promise((r) => setTimeout(r, 30));
-  W = RM.newGame({ club: NG.div === 3 ? 0 : NG.club, reels: NG.reels, ia: NG.ia, seed: (Date.now() % 1e9) | 0, manager: { prenom: NG.prenom.trim() || 'Alex', nom: NG.nom.trim() || 'Delmont' }, fonder: NG.div === 3 ? { nom: NGF.nom.trim() || 'Racing Club de mon village', ville: NGF.ville.trim() || 'Mon village', col: NGF.col, col2: NGF.col2, fortune: NGF.fortune, apport: Math.max(100, Math.min(NGF.apport, NGF.fortune)) } : null });
+  const bas = NG.div >= 3 && NG.div <= 6;
+  W = RM.newGame({ club: NG.div >= 3 ? 0 : NG.club, clubId: bas ? NG.cid : undefined, reels: NG.reels, ia: NG.ia, seed: bas ? NG.seed : (Date.now() % 1e9) | 0, manager: { prenom: NG.prenom.trim() || 'Alex', nom: NG.nom.trim() || 'Delmont' }, fonder: NG.div === 7 ? { nom: NGF.nom.trim() || 'Racing Club de mon village', ville: NGF.ville.trim() || 'Mon village', col: NGF.col, col2: NGF.col2, fortune: NGF.fortune, apport: Math.max(100, Math.min(NGF.apport, NGF.fortune)) } : null });
   UI.slot = 'p' + Date.now(); UI.screen = 'accueil'; UI.hist = [];
   await RM.save(W, UI.slot, RM.myClub(W).nom + ' · ' + W.my.manager.prenom + ' ' + W.my.manager.nom);
   render();
@@ -10681,12 +10822,65 @@ function candModal(role) {
 // =====================================================================
 
 // ---------- Finances ----------
-let finTab = 'bilan';
+let finTab = 'comprendre';
+// ---------- Finances : comprendre d'où vient l'argent, où il part, et quoi faire ----------
+const FIN_EXPLI = {
+  'Salaires des joueurs': ['Les contrats de tes joueurs et des espoirs sous contrat.', 'Ne pas prolonger les gros salaires peu utilisés, vendre ou prêter un joueur, recruter des joueurs moins chers.', 'effectif'],
+  'Charges sociales': ['42 % des salaires (joueurs et staff), payés en plus.', 'Elles baissent toutes seules quand les salaires baissent.', 'effectif'],
+  'Salaires du staff': ['Entraîneurs, médecins, recruteurs : plus ils sont bons, plus ils coûtent.', 'Garder les postes clés au bon niveau, alléger les autres.', 'staff'],
+  'Fonctionnement du club': ['Frais de structure : administratif, bureaux, assurances. Ils grandissent avec la réputation du club.', 'Pas de levier direct : ce sont les recettes qui doivent suivre.', null],
+  'Entretien des installations': ['Chaque installation améliorée et chaque place du stade coûtent de l\'entretien.', 'N\'améliore que ce qui sert vraiment.', 'infra'],
+  'Formation': ['Le centre de formation et l\'internat.', 'Un centre de haut niveau coûte cher mais produit des joueurs qu\'on ne paie pas en transfert.', 'formation'],
+  'Déplacements': ['Les matchs à l\'extérieur (bus, train, hôtel).', 'Suivent le calendrier.', null],
+  'Frais médicaux': ['Soins des blessés.', 'Une charge d\'entraînement raisonnable et un bon staff médical limitent les blessures.', 'medical'],
+  'Partenariats': ['Ce que paient tes partenaires chaque année.', 'Signer des sponsors sur la tenue, satisfaire les partenaires, gagner en notoriété (communication).', 'marque'],
+  'Billetterie': ['Les billets vendus à chaque match à domicile.', 'Régler les prix : un stade plein à prix moyen rapporte souvent plus qu\'un stade à moitié vide.', 'billetterie'],
+  'Abonnements': ['Vendus d\'un coup au 1er août.', 'Fixer le prix de l\'abonnement avant le 1er août.', 'billetterie'],
+  'Hospitalités': ['Places VIP et loges.', 'Ajouter des loges ou des places VIP au stade, régler leurs prix.', 'stade'],
+  'Boutique et produits dérivés': ['Maillots, écharpes, produits à ton image.', 'Lancer des gammes, créer tes propres produits, un beau maillot se vend mieux.', 'marque'],
+  'Droits audiovisuels': ['Versés par la ligue selon la division.', 'Monter de division.', null],
+  'Subventions des collectivités': ['La ville et la région aident les clubs amateurs.', 'Fixe selon la division.', null],
+  'Événements au stade': ['Concerts, séminaires, location : grâce à l\'écran géant, aux loges, au toit.', 'Équiper le stade.', 'stade'],
+  'Primes sportives': ['Les primes de classement et de compétition.', 'Gagner des matchs.', null],
+  'Ventes de joueurs': ['Les transferts sortants.', 'Vendre au bon moment.', 'effectif']
+};
+function finRythme() {
+  const M = W.my.mois.slice(-12), n = M.length, rev = {}, dep = {};
+  for (const m of M) { for (const [k, v] of Object.entries(m.rev)) rev[k] = (rev[k] || 0) + v; for (const [k, v] of Object.entries(m.dep)) dep[k] = (dep[k] || 0) + v; }
+  // les abonnements (vendus une fois l'an), les ventes de joueurs et les primes ne sont pas extrapolés
+  const k = n ? 12 / n : 0, unique = /Abonnements|Ventes de joueurs|Primes|Travaux|Transferts/; for (const o of [rev, dep]) for (const x in o) o[x] = Math.round(unique.test(x) ? o[x] : o[x] * k);
+  return { n, rev, dep, net: RM.sum(Object.values(rev)) - RM.sum(Object.values(dep)) };
+}
+function finConseils(R) {
+  const rec = RM.sum(Object.values(R.rev)) || 1, out = [], sal = (R.dep['Salaires des joueurs'] || 0) + (R.dep['Charges sociales'] || 0);
+  if (sal / rec > 0.7) out.push(['Tes joueurs coûtent ' + Math.round(sal / rec * 100) + ' % de tes recettes (charges comprises).', 'Au-delà de 60 à 65 %, un club perd de l\'argent. Laisse partir les gros contrats peu utilisés et recrute moins cher.', 'effectif', 'Voir la masse salariale']);
+  const A = (W.my.affluences || []).slice(-6), fill = A.length ? RM.avg(A.map((a) => a.fill)) : null;
+  if (fill != null && fill < 0.65) out.push(['Ton stade n\'est rempli qu\'à ' + Math.round(fill * 100) + ' %.', 'Des billets moins chers rempliraient les tribunes : plus de spectateurs, plus de buvette et de boutique, plus d\'ambiance.', 'billetterie', 'Régler les prix']);
+  if (fill != null && fill > 0.95) out.push(['Ton stade est plein (' + Math.round(fill * 100) + ' %).', 'Tu peux monter un peu les prix, ou agrandir le stade.', 'billetterie', 'Régler les prix']);
+  const Mq = RM.marqueInit ? RM.marqueInit(W) : null, actifs = Mq ? RM.PRODUITS.filter(([k]) => Mq.produits[k] && Mq.produits[k].actif).length + ((Mq.perso || []).filter((p) => p.actif).length) : 9;
+  if (actifs < 7) out.push(['Ta boutique ne vend que ' + actifs + ' gammes.', 'Lance de nouvelles gammes ou crée tes propres produits dérivés.', 'marque', 'Ouvrir la boutique']);
+  const libres = RM.EMPLACEMENTS ? RM.EMPLACEMENTS.filter(([s]) => !RM.slotSponsor(W, s)).length : 0;
+  if (libres >= 3) out.push([libres + ' emplacements de la tenue sont sans sponsor.', 'Chaque emplacement vendu rapporte chaque année.', 'marque', 'Voir les offres']);
+  const st = R.dep['Salaires du staff'] || 0; if (st / rec > 0.25) out.push(['Ton staff coûte ' + Math.round(st / rec * 100) + ' % de tes recettes.', 'Vérifie que chaque poste vaut son salaire.', 'staff', 'Voir le staff']);
+  const en = R.dep['Entretien des installations'] || 0; if (en / rec > 0.12) out.push(['L\'entretien des installations coûte ' + RM.fk(en) + ' par an.', 'Des installations au-dessus de ta division coûtent plus qu\'elles ne rapportent.', 'infra', 'Voir les installations']);
+  return out;
+}
+function finComprendre() {
+  const R = finRythme(); if (!R.n) return '<div class="card mut">Le premier bilan arrive le 1er du mois prochain : tu verras alors d\'où vient l\'argent et où il part.</div>';
+  const ligne = (k, v, col) => { const e = FIN_EXPLI[k] || ['', '', null]; return `<div class="li" style="align-items:flex-start"><div style="flex:1"><b>${esc(k)}</b><div class="mut tiny">${esc(e[0])}</div>${e[1] ? `<div class="tiny" style="margin-top:2px">Levier : ${esc(e[1])}</div>` : ''}</div><div style="text-align:right"><b style="color:${col}">${fk(v)}</b>${e[2] ? `<div><a href="#" class="tiny" onclick="go('${e[2]}');return false">Agir</a></div>` : ''}</div></div>`; };
+  const C = finConseils(R);
+  return `<div class="card" style="margin-bottom:12px"><h3>À ce rythme, sur une saison</h3><div class="row" style="gap:18px;flex-wrap:wrap"><div><div class="mut small">Recettes</div><b class="big" style="color:var(--green)">${fk(RM.sum(Object.values(R.rev)))}</b></div><div><div class="mut small">Dépenses</div><b class="big" style="color:var(--red)">${fk(RM.sum(Object.values(R.dep)))}</b></div><div><div class="mut small">Résultat</div><b class="big" style="color:${R.net >= 0 ? 'var(--green)' : 'var(--red)'}">${R.net >= 0 ? '+' : ''}${fk(R.net)}</b></div></div>
+    <div class="mut tiny" style="margin-top:6px">Calculé sur les ${R.n} derniers mois, ramené à 12 mois. Les abonnements, vendus une fois par an, les primes et les ventes de joueurs sont comptés tels quels.</div></div>
+    <div class="card" style="margin-bottom:12px"><h3>Ce que conseille le directeur financier</h3>${C.length ? C.map(([a, b, ecran, lib]) => `<div class="li" style="align-items:flex-start"><div style="flex:1"><b>${esc(a)}</b><div class="mut small">${esc(b)}</div></div><button class="btn sm" onclick="go('${ecran}')">${esc(lib)}</button></div>`).join('') : '<div class="mut small">Rien d\'alarmant : tes recettes couvrent tes dépenses de façon saine.</div>'}</div>
+    <div class="grid g2"><div class="card"><h3>D'où vient l'argent</h3>${Object.entries(R.rev).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).map(([k, v]) => ligne(k, v, 'var(--green)')).join('')}</div>
+    <div class="card"><h3>Où il part</h3>${Object.entries(R.dep).filter(([k, v]) => v && !/Travaux|Transferts|Divers/.test(k)).sort((a, b) => b[1] - a[1]).map(([k, v]) => ligne(k, v, 'var(--red)')).join('')}</div></div>`;
+}
 S.finances = () => {
   const M = W.my.mois, last = M[M.length - 1], bp = RM.budgetPrevu(W), ms = RM.masse(W);
   const cumul = (o) => RM.sum(Object.values(o));
   let body = '';
-  if (finTab === 'bilan') {
+  if (finTab === 'comprendre') body = finComprendre();
+  else if (finTab === 'bilan') {
     const lab = M.slice(-12).map((m) => RM.MOIS[+m.mois.slice(5) - 1].slice(0, 4));
     body = `<div class="grid g2"><div class="card"><h3>Recettes et dépenses par mois</h3>${M.length ? barsChart(M.slice(-12).map((m) => [cumul(m.rev), cumul(m.dep)]), lab, ['#30d158', '#ff453a'], 170) : '<div class="mut small">Le premier bilan arrive le 1er du mois prochain.</div>'}<div class="legend small"><span><i style="background:#30d158"></i>Recettes</span><span><i style="background:#ff453a"></i>Dépenses</span></div></div>
       <div class="card"><h3>Trésorerie</h3>${M.length ? lineChart([{ nom: 'Trésorerie', col: '#64d2ff', pts: M.slice(-12).map((m) => m.cash) }], lab, 170, { fmt: fk }) : `<div class="big">${fk(W.my.cash)}</div>`}</div></div>
@@ -10709,7 +10903,7 @@ S.finances = () => {
   }
   return `<h2>Finances</h2><div class="sub">Trésorerie <b>${fk(W.my.cash)}</b> · masse salariale ${fk(ms)} / ${fk(RM.capOf(W))} · ${last ? 'mois dernier ' + (last.net >= 0 ? '+' : '') + fk(last.net) : 'premier bilan le 1er du mois'}</div>
   ${W.my.cash < 0 ? '<div class="warnbox">Trésorerie négative : la DNACG surveille le club. Vends un joueur, baisse la masse salariale ou repousse les travaux.</div>' : ''}
-  ${tabs(finTab, [['bilan', 'Bilan mensuel'], ['budget', 'Budget de la saison'], ['salaires', 'Masse salariale'], ['partenaires', 'Partenaires']], 'setFinTab')}${body}`;
+  ${tabs(finTab, [['comprendre', 'Comprendre et agir'], ['bilan', 'Bilan mensuel'], ['budget', 'Budget de la saison'], ['salaires', 'Masse salariale'], ['partenaires', 'Partenaires']], 'setFinTab')}${body}`;
 };
 function setFinTab(k) { finTab = k; render(); }
 
@@ -11439,8 +11633,11 @@ function investPanel() {
   const lg = c.div === 1 ? 'Division 1' : c.div === 2 ? 'Division 2' : RM.DIVS[c.div].lig;
   return `<div class="grid g2"><div class="card"><div class="row" style="gap:12px">${crest(c, 56)}<div><h3 style="margin:0">${esc(c.nom)}</h3><div class="mut small">${esc(lg)} · ${esc(c.ville)} · fondé en ${c.fonde} · entraîneur ${esc(I.coach.nom)} (${I.coach.niv}/20)</div></div></div>
       <div class="kpis3" style="margin-top:12px"><div><div class="mut small">Trésorerie</div><b style="color:${I.tresor < 0 ? 'var(--red)' : 'inherit'}">${RM.fk(I.tresor)}</b></div><div><div class="mut small">Force estimée</div><b>${c.force}</b></div><div><div class="mut small">Solde prévu / an</div><b style="color:${B.solde < 0 ? 'var(--red)' : 'var(--green)'}">${B.solde >= 0 ? '+' : ''}${RM.fk(B.solde)}</b></div></div>
-      <div class="list small" style="margin-top:10px"><div><span>Recettes (billets, partenaires)</span><b>${RM.fk(B.recettes)}</b></div><div><span>Budget joueurs</span><b>−${RM.fk(B.joueurs)}</b></div><div><span>Entraîneur</span><b>−${RM.fk(B.coach)}</b></div><div><span>Frais fixes</span><b>−${RM.fk(B.fixes)}</b></div></div>
+      <div class="list small" style="margin-top:10px"><div><span>Billetterie</span><b>${RM.fk(B.detail.billets)}</b></div><div><span>Partenaires</span><b>${RM.fk(B.detail.partenaires)}</b></div>${B.detail.boutique ? `<div><span>Boutique et produits dérivés</span><b>${RM.fk(B.detail.boutique)}</b></div>` : ''}<div><span>Buvette, subventions, divers</span><b>${RM.fk(B.detail.autres)}</b></div><div><span>Budget joueurs</span><b>−${RM.fk(B.joueurs)}</b></div><div><span>Entraîneur</span><b>−${RM.fk(B.coach)}</b></div><div><span>Frais fixes${B.detail.coutsLeviers ? ` (dont ${RM.fk(B.detail.coutsLeviers)} de boutique et prospection)` : ''}</span><b>−${RM.fk(B.fixes)}</b></div></div>
       <div class="row" style="gap:6px;margin-top:10px"><input class="inp" id="injI" type="number" min="10" step="10" placeholder="Montant (k€) · dispo ${RM.fk(W.my.manager.argent)}"><button class="btn pri" onclick="toast(esc(RM.injecterInvest(W,+$('injI').value||0)));autosave();render()">Injecter</button></div></div>
+    <div class="card"><h3>Faire rentrer de l'argent</h3><div class="mut small">Ton club vit de ses billets et de ses partenaires. Ces trois réglages changent ses recettes dès le mois prochain ; le solde prévu se met à jour.</div>
+      ${Object.entries(RM.INVEST_LEVIERS).map(([k, L]) => { const cur = RM.leviersInvest(c)[k]; return `<div style="margin-top:10px"><div class="small"><b>${esc(L.nom)}</b></div><div class="seg" style="flex-wrap:wrap">${L.niv.map((n, i) => `<button class="${cur === i ? 'on' : ''}" onclick="toast(esc(RM.reglerLevier(W,'${k}',${i})));autosave();render()">${esc(n)}</button>`).join('')}</div></div>`; }).join('')}
+      <div class="mut tiny" style="margin-top:8px">Billets bas : plus de monde, l'équipe joue mieux à domicile. Boutique et prospection : coûtent un peu chaque année, rapportent plus quand le club grandit.</div></div>
     <div class="card"><h3>Budget joueurs</h3><div class="mut small">Plus le budget est haut, plus l'entraîneur recrute fort. Repère : le plafond de la division est ${RM.fk(cap)}.</div>
       <input type="range" min="${Math.round(cap * 0.3)}" max="${Math.round(cap * 2.2)}" step="${Math.max(5, Math.round(cap / 40))}" value="${I.budget}" style="width:100%;margin-top:10px" oninput="$('bjv').textContent=RM.fk(+this.value)" onchange="toast(esc(RM.reglerInvest(W,{budget:+this.value})));autosave();render()"><div class="row small"><span style="flex:1">${RM.fk(Math.round(cap * 0.3))}</span><b id="bjv">${RM.fk(I.budget)}</b><span style="flex:1;text-align:right">${RM.fk(Math.round(cap * 2.2))}</span></div>
       <h3 style="margin-top:14px">Changer d'entraîneur</h3>${K.map((k, i) => `<div class="li"><span style="flex:1">${esc(k.nom)} <span class="mut tiny">niveau ${k.niv}/20 · ${RM.fk(k.sal)}/mois</span></span><button class="btn sm" onclick="toast(esc(RM.reglerInvest(W,{coach:${i}})));autosave();render()">Nommer</button></div>`).join('')}</div></div>
@@ -11503,7 +11700,7 @@ function armType(nom) {
   if (/Coupe des Champions|^cc$/.test(nom)) return ['grande', 'argent'];
   if (/Fédérale|Nationale|amateur|^bas$|Champion de (?!France|Division 2)/.test(nom)) return ['ecusson', 'argent'];
   if (/Coupe Continentale|^chc$/.test(nom)) return ['anses', 'argent'];
-  if (/Division 2|prod2/.test(nom)) return ['coupe', 'argent'];
+  if (/Division 2|prod2/.test(nom)) return ['ecu', 'argent'];
   if (/Coupe du monde|^cdm$/.test(nom)) return ['monde', 'or'];
   if (/Tournoi|tournoi/.test(nom)) return ['haute', 'argent'];
   if (/Chelem|grandchelem/.test(nom)) return ['plateau', 'or'];
@@ -11535,6 +11732,30 @@ function armBoite(w, h, d, x, y, z) {
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
   return { pos, nor, idx };
+}
+// plaque plate au contour donné (points x, y dans le sens trigonométrique), épaisseur d, centrée en z0
+function armPlaque(pts, d, z0) {
+  const pos = [], nor = [], idx = [], n = pts.length, cx = pts.reduce((s, p) => s + p[0], 0) / n, cy = pts.reduce((s, p) => s + p[1], 0) / n;
+  for (const s of [1, -1]) {
+    const z = z0 + s * d / 2, o = pos.length / 3; pos.push(cx, cy, z); nor.push(0, 0, s);
+    for (const [x, y] of pts) { pos.push(x, y, z); nor.push(0, 0, s); }
+    for (let i = 0; i < n; i++) { const a = o + 1 + i, b = o + 1 + (i + 1) % n; if (s > 0) idx.push(o, a, b); else idx.push(o, b, a); }
+  }
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % n], l = Math.hypot(y2 - y1, x2 - x1) || 1, nx = (y2 - y1) / l, ny = -(x2 - x1) / l, o = pos.length / 3;
+    pos.push(x1, y1, z0 + d / 2, x2, y2, z0 + d / 2, x2, y2, z0 - d / 2, x1, y1, z0 - d / 2); for (let k = 0; k < 4; k++) nor.push(nx, ny, 0);
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  return { pos, nor, idx };
+}
+// contour d'un écu héraldique : haut droit à deux pointes, flancs droits puis courbes jusqu'à la pointe
+function armEcuContour(w, h, y0) {
+  const P = [], hw = w / 2, haut = y0 + h, flanc = y0 + h * 0.5;
+  P.push([0, y0]);
+  for (let i = 1; i <= 12; i++) { const u = i / 12; P.push([hw * Math.sin(u * Math.PI / 2), y0 + (flanc - y0) * (1 - Math.cos(u * Math.PI / 2))]); }
+  P.push([hw, haut - h * 0.04], [hw * 0.82, haut], [hw * 0.3, haut - h * 0.03], [0, haut], [-hw * 0.3, haut - h * 0.03], [-hw * 0.82, haut], [-hw, haut - h * 0.04]);
+  for (let i = 12; i >= 1; i--) { const u = i / 12; P.push([-hw * Math.sin(u * Math.PI / 2), y0 + (flanc - y0) * (1 - Math.cos(u * Math.PI / 2))]); }
+  return P;
 }
 function armFusion(L) { const o = { pos: [], nor: [], idx: [] }; for (const m of L) { const b = o.pos.length / 3; o.pos.push(...m.pos); o.nor.push(...m.nor); o.idx.push(...m.idx.map((i) => i + b)); } return o; }
 function armTourne(m, ax) { // rotation de 90° autour de X (le bouclier se tient debout)
@@ -11579,6 +11800,10 @@ const ARM_FORMES = {
   // championnat de France : planche de bois rectangulaire, grand disque doré au centre (forme générique, pas une copie)
   bouclier: () => [armFusion([armDecale(armTourne(armLathe([[0, -0.006], [0.115, -0.006], [0.125, 0.004], [0.112, 0.012], [0.05, 0.016], [0.045, 0.024], [0, 0.026]], 44)), 0, 0.31, 0.02), armBoite(0.09, 0.022, 0.006, 0, 0.115, 0.02)]),
     armFusion([armLathe([[0, 0], [0.11, 0], [0.11, 0.04], [0, 0.04]], 4), armBoite(0.05, 0.05, 0.05, 0, 0.065, -0.01)]), armBoite(0.32, 0.42, 0.03, 0, 0.3, 0)],
+  // Division 2 : un écu (bouclier en pointe) en métal, bordure en relief et médaillon au centre, sur un socle (forme générique)
+  ecu: () => [armFusion([armPlaque(armEcuContour(0.28, 0.36, 0.12), 0.02, 0.02), armPlaque(armEcuContour(0.235, 0.31, 0.145), 0.012, 0.034),
+    armDecale(armTourne(armLathe([[0, -0.004], [0.07, -0.004], [0.076, 0.004], [0.05, 0.01], [0, 0.012]], 36)), 0, 0.32, 0.04), armBoite(0.05, 0.05, 0.02, 0, 0.1, 0.01)]),
+    armLathe([[0, 0], [0.11, 0], [0.11, 0.04], [0, 0.04]], 6), armBoite(0.2, 0.05, 0.1, 0, 0.065, 0)],
   ecusson: () => [armDecale(armTourne(armLathe([[0, -0.004], [0.065, -0.004], [0.07, 0.004], [0.04, 0.01], [0, 0.012]], 32)), 0, 0.2, 0.014), armLathe([[0, 0], [0.08, 0], [0.08, 0.03], [0, 0.03]], 4), armBoite(0.19, 0.25, 0.022, 0, 0.165, 0)],
   // entraîneur de l'année : ballon ajouré doré sur un socle
   ballon: () => [armFusion([armBallonFil(0.25, 0.15, 0.095, 0.0055, 6), armLathe([[0, 0.07], [0.02, 0.07], [0.014, 0.1], [0, 0.1]], 12)]), armLathe([[0, 0], [0.07, 0], [0.07, 0.07], [0, 0.07]], 6)],
@@ -11609,7 +11834,7 @@ function armBuf(m) {
   b.i = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx), gl.STATIC_DRAW);
   return b;
 }
-function armMesh(k) { if (!ARM.meshes[k]) { const [a, b, c] = ARM_FORMES[k](); ARM.meshes[k] = [armBuf(a), armBuf(b), c ? armBuf(c) : null]; } return ARM.meshes[k]; }
+function armMesh(k) { if (!ARM.meshes[k]) { const [a, b, c] = ARM_FORMES[k] ? ARM_FORMES[k]() : ppForme(k); ARM.meshes[k] = [armBuf(a), armBuf(b), c ? armBuf(c) : null]; } return ARM.meshes[k]; }
 function armDraw(b, M, col) {
   const gl = ARM.gl, L = ARM.loc;
   gl.bindBuffer(gl.ARRAY_BUFFER, b.p); gl.enableVertexAttribArray(L.p); gl.vertexAttribPointer(L.p, 3, gl.FLOAT, false, 0, 0);
@@ -11649,7 +11874,7 @@ function armFrame() {
   const { VP, eye } = armVP(w, h); gl.uniformMatrix4fv(ARM.loc.VP, false, VP); gl.uniform3fv(ARM.loc.eye, eye); ARM.vp = VP;
   if (!ARM.solo) { armDraw(ARM.meshes.fond, armT(0, 0, 0), ARM_MAT.fond); armDraw(ARM.meshes.bois, armT(0, 0, 0), ARM_MAT.bois); }
   const t = performance.now() / 1000;
-  for (const it of ARM.places) { const [a, b, c] = armMesh(it.forme), ry = it.sel ? t * 1.2 : 0.35; armDraw(a, armT(it.x, it.y, it.z, 1, ry), ARM_MAT[it.mat]); armDraw(b, armT(it.x, it.y, it.z, 1, ry), ARM_MAT.socle); if (c) armDraw(c, armT(it.x, it.y, it.z, 1, ry), ARM_MAT.boisC); }
+  for (const it of ARM.places) { const [a, b, c] = armMesh(it.forme), ry = it.sel ? t * 1.2 : 0.35; const K = it.cols || [ARM_MAT[it.mat], ARM_MAT.socle, ARM_MAT.boisC]; const s = it.s || 1; armDraw(a, armT(it.x, it.y, it.z, s, ry), K[0]); armDraw(b, armT(it.x, it.y, it.z, s, ry), K[1]); if (c) armDraw(c, armT(it.x, it.y, it.z, s, ry), K[2]); }
   ARM.raf = requestAnimationFrame(armFrame);
 }
 function armMonter(items, id, solo) {
@@ -13705,6 +13930,129 @@ function kitGLDraw() {
 
 </script>
 <script>
+// Produits dérivés créés par le joueur : atelier (type, couleurs, logo, texte, prix) avec aperçu 3D qui tourne.
+// Les formes sont simples et génériques, dessinées avec les outils de la vitrine 3D (armoire3d.js).
+const PP_ROTY = (m) => { const p = m.pos.slice(), n = m.nor.slice(); for (let i = 0; i < p.length; i += 3) { const x = p[i], z = p[i + 2]; p[i] = z; p[i + 2] = -x; const nx = n[i], nz = n[i + 2]; n[i] = nz; n[i + 2] = -nx; } return { pos: p, nor: n, idx: m.idx }; };
+// pastille du logo, face à la caméra (z) ou sur le côté (x)
+function ppPastille(x, y, z, r, cote) {
+  const d = armTourne(armLathe([[0, -0.003], [r, -0.003], [r * 1.02, 0], [r, 0.003], [0, 0.003]], 28));
+  return cote ? armDecale(PP_ROTY(d), x, y, z) : armDecale(d, x, y, z);
+}
+const PP_QUAD = (a, b, c, d, ep, z0) => armPlaque([a, b, c, d], ep, z0 || 0);
+// chaque forme : [corps (couleur 1), détails (couleur 2), logo (couleur du club)] ; logo selon la position choisie
+const PP_FORMES = {
+  tshirt: (lg) => {
+    const corps = armFusion([armPlaque([[-0.13, 0], [0.13, 0], [0.13, 0.4], [0.05, 0.42], [-0.05, 0.42], [-0.13, 0.4]], 0.05, 0),
+      PP_QUAD([0.13, 0.27], [0.24, 0.31], [0.19, 0.4], [0.13, 0.4], 0.045), PP_QUAD([-0.13, 0.27], [-0.13, 0.4], [-0.19, 0.4], [-0.24, 0.31], 0.045)]);
+    const det = armFusion([armTore(0, 0.42, 0.05, 0.008, Math.PI, 2 * Math.PI, 14), armBoite(0.06, 0.012, 0.05, 0.215, 0.29, 0), armBoite(0.06, 0.012, 0.05, -0.215, 0.29, 0)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.19, 0.35, 0.026, 0.03) : lg === 'coeur' ? ppPastille(0.065, 0.33, 0.028, 0.032) : ppPastille(0, 0.25, 0.028, 0.06)];
+  },
+  sweat: (lg) => {
+    const corps = armFusion([armPlaque([[-0.14, 0], [0.14, 0], [0.14, 0.4], [0.05, 0.43], [-0.05, 0.43], [-0.14, 0.4]], 0.07, 0),
+      PP_QUAD([0.14, 0.4], [0.2, 0.37], [0.27, 0.05], [0.2, 0.04], 0.06), PP_QUAD([-0.14, 0.4], [-0.2, 0.04], [-0.27, 0.05], [-0.2, 0.37], 0.06),
+      armDecale(armEllipsoide(0, 0.07, 0.08), 0, 0.45, -0.04)]);
+    const det = armFusion([armBoite(0.14, 0.07, 0.012, 0, 0.1, 0.038), armBoite(0.08, 0.025, 0.065, 0.235, 0.04, 0), armBoite(0.08, 0.025, 0.065, -0.235, 0.04, 0), armBoite(0.28, 0.03, 0.072, 0, 0.015, 0)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.24, 0.25, 0.034, 0.03) : lg === 'coeur' ? ppPastille(0.07, 0.33, 0.037, 0.034) : ppPastille(0, 0.26, 0.037, 0.065)];
+  },
+  casquette: (lg) => {
+    const corps = armFusion([armLathe([[0.135, 0.05], [0.13, 0.1], [0.11, 0.15], [0.07, 0.18], [0, 0.19]], 30), armDecale(armTourne(armPlaque([[-0.11, 0], [0.11, 0], [0.09, 0.09], [0.04, 0.13], [-0.04, 0.13], [-0.09, 0.09]], 0.01, 0)), 0, 0.055, 0.1)]);
+    const det = armFusion([armLathe([[0.137, 0.045], [0.137, 0.065], [0, 0.065]], 30), armEllipsoide(0.19, 0.012, 0.018)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.132, 0.1, 0, 0.03, true) : lg === 'coeur' ? ppPastille(0.05, 0.12, 0.118, 0.025) : ppPastille(0, 0.115, 0.125, 0.045)];
+  },
+  bonnet: (lg) => {
+    const corps = armLathe([[0.115, 0.06], [0.115, 0.13], [0.1, 0.2], [0.07, 0.25], [0.03, 0.27], [0, 0.272]], 30);
+    const det = armFusion([armLathe([[0.122, 0], [0.124, 0.035], [0.122, 0.075], [0, 0.075]], 30), armEllipsoide(0.3, 0.04, 0.045)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.126, 0.04, 0, 0.025, true) : lg === 'coeur' ? ppPastille(0.05, 0.04, 0.115, 0.024) : ppPastille(0, 0.04, 0.126, 0.03)];
+  },
+  echarpe: (lg) => {
+    const corps = armFusion([armBoite(0.08, 0.42, 0.014, -0.07, 0.21, 0), armBoite(0.08, 0.42, 0.014, 0.07, 0.25, -0.01), armTore(0, 0.42, 0.07, 0.035, 0, Math.PI, 16, 8)]);
+    const bandes = []; for (let i = 0; i < 4; i++) { bandes.push(armBoite(0.082, 0.03, 0.016, -0.07, 0.04 + i * 0.09, 0)); bandes.push(armBoite(0.082, 0.03, 0.016, 0.07, 0.08 + i * 0.09, -0.01)); }
+    for (let i = 0; i < 5; i++) { bandes.push(armBoite(0.006, 0.03, 0.006, -0.1 + i * 0.015, -0.015, 0)); bandes.push(armBoite(0.006, 0.03, 0.006, 0.04 + i * 0.015, 0.025, -0.01)); }
+    return [corps, armFusion(bandes), lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.07, 0.3, 0.0, 0.026) : ppPastille(-0.07, lg === 'coeur' ? 0.33 : 0.215, 0.009, 0.03)];
+  },
+  mug: (lg) => {
+    const corps = armFusion([armLathe([[0, 0], [0.085, 0], [0.09, 0.01], [0.09, 0.2], [0.082, 0.2], [0.082, 0.015], [0, 0.015]], 30), armTore(0.09, 0.1, 0.05, 0.012, -1.4, 1.4, 14)]);
+    const det = armLathe([[0.0905, 0.17], [0.0905, 0.2]], 30);
+    return [corps, armFusion([det, armLathe([[0.091, 0.012], [0.091, 0.03]], 30)]), lg === 'aucun' ? null : lg === 'cote' ? ppPastille(-0.092, 0.1, 0, 0.035, true) : ppPastille(lg === 'coeur' ? 0.035 : 0, 0.1, 0.092, lg === 'coeur' ? 0.03 : 0.045)];
+  },
+  gourde: (lg) => {
+    const corps = armLathe([[0, 0], [0.055, 0], [0.06, 0.01], [0.06, 0.24], [0.05, 0.27], [0.03, 0.29], [0, 0.29]], 28);
+    const det = armFusion([armLathe([[0.032, 0.285], [0.032, 0.33], [0, 0.335]], 24), armLathe([[0.061, 0.02], [0.061, 0.04]], 28)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.062, 0.14, 0, 0.03, true) : ppPastille(0, lg === 'coeur' ? 0.2 : 0.13, 0.062, 0.035)];
+  },
+  ballon: (lg) => {
+    const corps = armDecale(PP_ROTY(armTourne(armEllipsoide(0, 0.16, 0.1))), 0, 0.14, 0);
+    const det = armFusion([armDecale(PP_ROTY(armTore(0, 0, 0.1, 0.006, 0, Math.PI * 2, 30, 6)), 0, 0.14, 0), armLathe([[0.06, 0], [0.07, 0.02], [0.06, 0.035], [0, 0.035]], 20)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.08, 0.17, 0.06, 0.028) : ppPastille(0, 0.14, 0.1, lg === 'coeur' ? 0.03 : 0.04)];
+  },
+  peluche: (lg) => {
+    const corps = armFusion([armEllipsoide(0.12, 0.11, 0.09), armEllipsoide(0.3, 0.075, 0.075), armDecale(armEllipsoide(0, 0.03, 0.03), 0.06, 0.37, 0), armDecale(armEllipsoide(0, 0.03, 0.03), -0.06, 0.37, 0),
+      armDecale(armEllipsoide(0, 0.03, 0.045), 0.1, 0.15, 0.02), armDecale(armEllipsoide(0, 0.03, 0.045), -0.1, 0.15, 0.02), armDecale(armEllipsoide(0, 0.025, 0.04), 0.05, 0.02, 0.03), armDecale(armEllipsoide(0, 0.025, 0.04), -0.05, 0.02, 0.03)]);
+    const det = armFusion([armDecale(armEllipsoide(0, 0.025, 0.035), 0, 0.29, 0.065), armDecale(armEllipsoide(0, 0.012, 0.012), 0.028, 0.32, 0.065), armDecale(armEllipsoide(0, 0.012, 0.012), -0.028, 0.32, 0.065)]);
+    return [corps, det, lg === 'aucun' ? null : lg === 'cote' ? ppPastille(0.09, 0.12, 0, 0.025, true) : ppPastille(lg === 'coeur' ? 0.035 : 0, 0.13, 0.09, lg === 'coeur' ? 0.025 : 0.04)];
+  },
+  drapeau: (lg) => {
+    const corps = armPlaque([[0, 0.2], [0.34, 0.2], [0.34, 0.42], [0, 0.42]], 0.006, 0);
+    const det = armFusion([armBoite(0.012, 0.48, 0.012, -0.006, 0.24, 0), armPlaque([[0, 0.29], [0.34, 0.29], [0.34, 0.33], [0, 0.33]], 0.008, 0), armEllipsoide(0.485, 0.012, 0.012)]);
+    return [armDecale(corps, 0.006, 0, 0), armDecale(det, 0.006, 0, 0), lg === 'aucun' ? null : ppPastille(lg === 'cote' ? 0.29 : lg === 'coeur' ? 0.08 : 0.175, 0.31, 0.006, 0.045)];
+  }
+};
+const PP_ECH = { tshirt: 1.35, sweat: 1.3, casquette: 1.9, bonnet: 1.7, echarpe: 1.3, mug: 2.2, gourde: 1.6, ballon: 1.8, peluche: 1.45, drapeau: 1.4 };
+function ppForme(k) { const [, type, lg] = k.split('|'); const f = PP_FORMES[type] || PP_FORMES.tshirt; const r = f(lg || 'centre'); return [r[0], r[1], r[2] || null]; }
+const ppHex = (h) => { const x = String(h || '#888888').replace('#', ''); return [parseInt(x.slice(0, 2), 16) / 255, parseInt(x.slice(2, 4), 16) / 255, parseInt(x.slice(4, 6), 16) / 255, 0.15]; };
+function ppMonter(p) {
+  const c = RM.myClub(W), logoCol = RM.colDist(c.col, p.col) < 0.25 ? c.col2 : c.col;
+  setTimeout(() => armMonter([{ forme: 'pp|' + p.type + '|' + p.logo, cols: [ppHex(p.col), ppHex(p.col2), ppHex(logoCol)], nom: p.nom, annee: '', s: PP_ECH[p.type] || 1.4, y: 0.04 }], 'ppcv', true), 30);
+}
+// ---------- atelier ----------
+let PPD = null; // brouillon du produit en cours de création
+function ppAtelier(type) {
+  const c = RM.myClub(W), T = RM.typePerso(type || 'tshirt');
+  PPD = { type: T[0], nom: T[1] + ' ' + c.court, col: c.col, col2: c.col2, logo: 'centre', texte: '', prix: T[3] };
+  ppRendre();
+}
+function ppRendre() {
+  const p = PPD, T = RM.typePerso(p.type), P = RM.prevPerso(W, p), c = RM.myClub(W);
+  modal(`<h2>Créer un produit</h2><div class="mut small">Choisis l'objet, ses couleurs, l'endroit du logo et le prix. La prévision de ventes se met à jour à chaque réglage.</div>
+    <div class="grid g2" style="margin-top:10px"><div><canvas id="ppcv" style="width:100%;height:280px;display:block;touch-action:none;cursor:grab;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.08),transparent 70%);border-radius:14px"></canvas>
+      <div class="mut tiny" style="text-align:center">${p.texte ? `Inscription : « ${esc(p.texte)} » · ` : ''}fais-le tourner avec le doigt ou la souris</div></div>
+    <div><label class="f">Objet</label><div class="seg" style="flex-wrap:wrap">${RM.TYPES_PERSO.map(([k, n]) => `<button class="${p.type === k ? 'on' : ''}" onclick="ppType('${k}')">${esc(n)}</button>`).join('')}</div>
+      <label class="f">Nom en boutique</label><input class="inp" maxlength="40" value="${esc(p.nom)}" oninput="PPD.nom=this.value">
+      <div class="row" style="gap:14px;margin-top:8px"><label class="small">Couleur principale <input type="color" value="${p.col}" onchange="PPD.col=this.value;ppRendre()"></label><label class="small">Détails <input type="color" value="${p.col2}" onchange="PPD.col2=this.value;ppRendre()"></label></div>
+      <label class="f">Logo du club</label><div class="seg" style="flex-wrap:wrap">${Object.entries(RM.LOGO_POS).map(([k, n]) => `<button class="${p.logo === k ? 'on' : ''}" onclick="PPD.logo='${k}';ppRendre()">${esc(n)}</button>`).join('')}</div>
+      <label class="f">Inscription (facultatif)</label><input class="inp" maxlength="18" value="${esc(p.texte)}" placeholder="Allez les ${esc(c.court)} !" onchange="PPD.texte=this.value;ppRendre()">
+      <label class="f">Prix de vente : <b id="ppPrix">${p.prix} €</b> <span class="mut tiny">(fabrication ${T[2]} € · prix habituel ${T[3]} €)</span></label>
+      <input type="range" min="${Math.max(1, Math.round(T[2] * 0.8))}" max="${T[3] * 3}" step="1" value="${p.prix}" style="width:100%" onchange="PPD.prix=+this.value;ppRendre()" oninput="$('ppPrix').textContent=this.value+' €'">
+    </div></div>
+    <div class="card flat" style="margin-top:10px"><div class="row" style="gap:18px;flex-wrap:wrap"><div><div class="mut small">Ventes prévues</div><b>≈ ${nf(P.unites)} par mois</b></div><div><div class="mut small">Bénéfice net</div><b style="color:${P.v >= 0 ? 'var(--green)' : 'var(--red)'}">${P.v >= 0 ? '+' : ''}${fk(Math.round(P.v * 10) / 10)} par mois</b></div><div><div class="mut small">Lancement</div><b>${fk(T[5])}</b></div></div>
+      <div class="mut tiny" style="margin-top:6px">${P.fx.map(esc).join(' ')} Les ventes suivent aussi la ferveur des supporters et la notoriété du club.</div></div>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn pri" onclick="ppLancer()">Lancer la fabrication (${fk(T[5])})</button><button class="btn" onclick="closeModal()">Annuler</button></div>`);
+  ppMonter(p);
+}
+function ppType(k) { const T = RM.typePerso(k), c = RM.myClub(W); const auto = !PPD.nom || RM.TYPES_PERSO.some(([, n]) => PPD.nom.indexOf(n) === 0); PPD.type = k; PPD.prix = T[3]; if (auto) PPD.nom = T[1] + ' ' + c.court; ppRendre(); }
+function ppLancer() { const r = RM.creerPerso(W, PPD); closeModal(); toast(esc(r)); autosave(); render(); }
+function ppVoir(id) {
+  const p = RM.persoListe(W).find((x) => x.id === id); if (!p) return;
+  const P = RM.prevPerso(W, p), T = RM.typePerso(p.type);
+  modal(`<h2>${esc(p.nom)}</h2><div class="mut small">${esc(T[1])} · en vente depuis le ${RM.fdate(p.lance)} · ${nf(p.vendus || 0)} vendus</div>
+    <canvas id="ppcv" style="width:100%;height:260px;display:block;touch-action:none;cursor:grab"></canvas>
+    <label class="f">Prix : <b id="ppPrixV">${p.prix} €</b> <span class="mut tiny">(fabrication ${T[2]} € · prix habituel ${T[3]} €)</span></label>
+    <input type="range" min="${Math.max(1, Math.round(T[2] * 0.8))}" max="${T[3] * 3}" step="1" value="${p.prix}" style="width:100%" oninput="$('ppPrixV').textContent=this.value+' €'" onchange="toast(esc(RM.modifierPerso(W,${p.id},{prix:+this.value})));autosave();ppVoir(${p.id})">
+    <div class="mut small" style="margin-top:6px">≈ ${nf(P.unites)} ventes par mois · ${P.v >= 0 ? '+' : ''}${fk(Math.round(P.v * 10) / 10)} par mois. ${P.fx.map(esc).join(' ')}</div>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn" onclick="toast(esc(RM.modifierPerso(W,${p.id},{actif:${!p.actif}})));autosave();closeModal();render()">${p.actif ? 'Retirer de la vente' : 'Remettre en vente'}</button><button class="btn pri" onclick="closeModal()">Fermer</button></div>`);
+  ppMonter(p);
+}
+function boutiquePerso() {
+  const L = RM.persoListe(W);
+  return `<div class="card" style="margin-top:12px"><div class="row"><h3 style="flex:1;margin:0">Tes produits</h3><button class="btn pri sm" onclick="ppAtelier()">Créer un produit</button></div>
+    <div class="mut small" style="margin:4px 0 8px">Invente tes propres produits dérivés : l'objet, ses couleurs, l'endroit du logo, une inscription et le prix. Aux couleurs du club et au bon prix, ils se vendent mieux.</div>
+    ${L.length ? L.map((p) => { const P = RM.prevPerso(W, p); return `<div class="li" style="cursor:pointer" onclick="ppVoir(${p.id})"><span class="crest" style="width:26px;height:26px;border-radius:8px;background:${esc(p.col)};border:3px solid ${esc(p.col2)}"></span><div style="flex:1"><b>${esc(p.nom)}</b><div class="mut tiny">${esc(RM.typePerso(p.type)[1])} · ${p.prix} € · ${nf(p.vendus || 0)} vendus${p.actif ? '' : ' · retiré'}</div></div><b style="color:${p.actif ? (P.v >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--mut)'}">${p.actif ? (P.v >= 0 ? '+' : '') + fk(Math.round(P.v * 10) / 10) + '/mois' : '—'}</b></div>`; }).join('') : '<div class="mut small">Aucun produit pour l\'instant.</div>'}</div>`;
+}
+const ppMB0 = marqueBoutique;
+marqueBoutique = function (M) { return ppMB0(M) + boutiquePerso(); };
+
+</script>
+<script>
 // Joueur en 3D sur sa fiche : un personnage animé (pack « Ultimate Modular Men » de Quaternius, CC0)
 // habillé aux couleurs de son club, à sa taille, à son gabarit, avec sa couleur de peau et sa coiffure.
 // Le squelette est animé par le processeur (pas de limite de « uniforms » sur les petits téléphones).
@@ -13948,6 +14296,29 @@ function collabModal(ik) {
   <div class="mut tiny" style="margin-top:8px">Les joueurs mobilisés sont les plus connus de l'effectif disponibles. Leur notoriété augmente un peu.</div>
   <div class="row" style="margin-top:10px"><button class="btn" onclick="closeModal()">Fermer</button></div>`);
 }
+
+// ---------- Ce que la communication rapporte, en chiffres concrets ----------
+function comImpact() {
+  const b = Math.max(0, RM.comBonus(W)), C = RM.comInit(W), sb = RM.comBonus;
+  const nx = W.season.fixtures.find((f) => f.h === W.my.club && !f.res && f.comp !== 'Amical');
+  let stade = '';
+  if (nx) {
+    const a = RM.billetterie(W, nx); RM.comBonus = () => 0; let a0; try { a0 = RM.billetterie(W, nx); } finally { RM.comBonus = sb; }
+    const f0 = W.my.fans; W.my.fans = Math.min(99, f0 + 5); let a5; try { a5 = RM.billetterie(W, nx); } finally { W.my.fans = f0; }
+    const rec = (x) => x.recette + (x.hosp || 0);
+    stade = `<div class="li"><div style="flex:1"><b>Au stade</b><div class="mut tiny">Prochain match à domicile (${esc(RM.club(W, nx.a).nom)}) : ${nf(a.total)} spectateurs prévus, dont ${nf(Math.max(0, a.total - a0.total))} grâce à ta visibilité.</div><div class="tiny">5 points de ferveur en plus ≈ +${nf(Math.max(0, a5.total - a.total))} spectateurs et +${fk(Math.max(0, Math.round(rec(a5) - rec(a))))} par match.</div></div><b style="color:var(--green)">+${fk(Math.max(0, Math.round(rec(a) - rec(a0))))}/match</b></div>`;
+  }
+  const v = RM.sum(Object.values(RM.ventesBoutique(W))), bout = v - v / (1 + b);
+  const pot = RM.potPartenaires(W), part = pot - pot / (1 + b);
+  const max = 150 + 0.2 * 2400;
+  return `<div class="card" style="margin:12px 0"><h3>Ce que ta communication rapporte</h3><div class="mut small">Avec ${Math.round(C.abonnes).toLocaleString('fr-FR')} k abonnés, ta visibilité donne un bonus de <b>+${Math.round(b * 100)} %</b>${C.abonnes < max ? ` (maximum +20 % vers ${max} k abonnés)` : ' (maximum atteint)'}. La ferveur des supporters est à <b>${Math.round(W.my.fans)}/100</b> : les campagnes et les vidéos la font monter.</div>
+    ${stade}
+    <div class="li"><div style="flex:1"><b>À la boutique</b><div class="mut tiny">Ventes nettes de ce mois : ${fk(Math.round(v))}.</div></div><b style="color:var(--green)">+${fk(Math.round(bout * 10) / 10)}/mois</b></div>
+    <div class="li"><div style="flex:1"><b>Chez les partenaires</b><div class="mut tiny">Les offres et les renouvellements de contrats sont calculés sur un potentiel de ${fk(Math.round(pot))} par an.</div></div><b style="color:var(--green)">+${fk(Math.round(part))}/an</b></div></div>`;
+}
+const comS0 = S.com;
+S.com = () => { const h = comS0(), i = h.indexOf('<div class="kpis">'); return i < 0 ? h + comImpact() : h.slice(0, i) + comImpact() + h.slice(i); };
+
 
 </script>
 <script>
